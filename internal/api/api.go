@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"math"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -22,18 +23,20 @@ import (
 var webDist embed.FS
 
 type Server struct {
-	db  *db.DB
-	reg *adapters.Registry
-	hub *watcher.Hub
+	db      *db.DB
+	reg     *adapters.Registry
+	hub     *watcher.Hub
+	pricing *pricing.Pricing
 }
 
-func NewAPI(d *db.DB, reg *adapters.Registry, hub *watcher.Hub) http.Handler {
-	s := &Server{db: d, reg: reg, hub: hub}
+func NewAPI(d *db.DB, reg *adapters.Registry, hub *watcher.Hub, p *pricing.Pricing) http.Handler {
+	s := &Server{db: d, reg: reg, hub: hub, pricing: p}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/health", s.handleHealth)
 	mux.HandleFunc("/api/overview", s.handleOverview)
 	mux.HandleFunc("/api/sessions", s.handleSessions)
 	mux.HandleFunc("/api/adapters/status", s.handleAdapterStatus)
+	mux.HandleFunc("/api/pricing", s.handlePricing)
 	mux.HandleFunc("/api/events", s.handleEvents)
 	mux.Handle("/", staticHandler())
 	return mux
@@ -50,6 +53,45 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 
 func writeErr(w http.ResponseWriter, status int, msg string) {
 	writeJSON(w, status, map[string]string{"error": msg})
+}
+
+// ---------- pricing ----------
+
+type priceRow struct {
+	Model      string  `json:"model"`
+	Input      float64 `json:"input_per_mtok"`
+	Output     float64 `json:"output_per_mtok"`
+	CacheRead  float64 `json:"cache_read_per_mtok"`
+	CacheWrite float64 `json:"cache_write_per_mtok"`
+}
+
+type pricingView struct {
+	Default priceRow   `json:"default"`
+	Models  []priceRow `json:"models"`
+}
+
+func (s *Server) handlePricing(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", http.MethodGet)
+		writeErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	models := make([]priceRow, 0, len(s.pricing.Models))
+	for name, p := range s.pricing.Models {
+		models = append(models, priceRow{
+			Model:      name,
+			Input:      p.Input,
+			Output:     p.Output,
+			CacheRead:  p.CacheRead,
+			CacheWrite: p.CacheWrite,
+		})
+	}
+	sort.Slice(models, func(i, j int) bool { return models[i].Model < models[j].Model })
+	d := s.pricing.Default
+	writeJSON(w, http.StatusOK, pricingView{
+		Default: priceRow{Model: "default", Input: d.Input, Output: d.Output, CacheRead: d.CacheRead, CacheWrite: d.CacheWrite},
+		Models:  models,
+	})
 }
 
 // ---------- filters / range ----------
@@ -167,19 +209,19 @@ func (f filt) eventWhere() (string, []any) {
 // ---------- queries ----------
 
 type aggregates struct {
-	Sessions           int
-	Archived           int
-	Input              int
-	Output             int
-	Reasoning          int
-	CacheRead          int
-	CacheWrite         int
-	Total              int
-	Cost               float64
+	Sessions            int
+	Archived            int
+	Input               int
+	Output              int
+	Reasoning           int
+	CacheRead           int
+	CacheWrite          int
+	Total               int
+	Cost                float64
 	HarnessCostSessions int
-	EstimatedSessions  int
-	ActiveSeconds      float64
-	WorkTokens         int
+	EstimatedSessions   int
+	ActiveSeconds       float64
+	WorkTokens          int
 }
 
 func queryAggregates(d *db.DB, f filt) (aggregates, error) {
@@ -194,8 +236,8 @@ func queryAggregates(d *db.DB, f filt) (aggregates, error) {
 		COALESCE(SUM(CASE WHEN s.cost_source='estimated' THEN 1 ELSE 0 END),0),
 		COALESCE(SUM(MAX(0, s.updated_at - s.started_at)),0),
 		COALESCE(SUM(s.input_tokens + s.output_tokens + s.reasoning_tokens),0)
-		FROM unified_sessions s WHERE `+where, args...
-		).Scan(&a.Sessions, &a.Archived, &a.Input, &a.Output, &a.Reasoning, &a.CacheRead,
+		FROM unified_sessions s WHERE `+where, args...,
+	).Scan(&a.Sessions, &a.Archived, &a.Input, &a.Output, &a.Reasoning, &a.CacheRead,
 		&a.CacheWrite, &a.Total, &a.Cost, &a.HarnessCostSessions, &a.EstimatedSessions, &a.ActiveSeconds,
 		&a.WorkTokens)
 	return a, err
@@ -206,17 +248,17 @@ func queryEventCounts(d *db.DB, f filt) (toolCalls, commands int, err error) {
 	err = d.QueryRow(`SELECT
 		COALESCE(SUM(CASE WHEN e.event_type='tool_call' THEN 1 ELSE 0 END),0),
 		COALESCE(SUM(CASE WHEN e.event_type='tool_call' AND e.command_head<>'' THEN 1 ELSE 0 END),0)
-		FROM unified_events e JOIN unified_sessions s ON s.id=e.session_id WHERE `+where, args...
+		FROM unified_events e JOIN unified_sessions s ON s.id=e.session_id WHERE `+where, args...,
 	).Scan(&toolCalls, &commands)
 	return
 }
 
 type dayAgg struct {
-	Sessions   int
-	Total      int
-	Cost       float64
-	ToolCalls  int
-	Commands   int
+	Sessions  int
+	Total     int
+	Cost      float64
+	ToolCalls int
+	Commands  int
 }
 
 func queryDaily(d *db.DB, f filt) (map[string]dayAgg, error) {
@@ -276,7 +318,7 @@ func dailySeries(d *db.DB, f filt, maxDays int) ([]map[string]any, error) {
 	days := int(end.Sub(start).Hours()/24) + 1
 	if maxDays > 0 && days > maxDays {
 		days = maxDays
-		start = end.AddDate(0, 0, -days + 1)
+		start = end.AddDate(0, 0, -days+1)
 	}
 	out := make([]map[string]any, 0, days)
 	for d := start; d.Before(end); d = d.AddDate(0, 0, 1) {
@@ -296,11 +338,11 @@ type countStat struct {
 }
 
 type groupStat struct {
-	Harness   string  `json:"harness,omitempty"`
-	Project   string  `json:"project,omitempty"`
-	Sessions  int     `json:"sessions"`
-	Tokens    int     `json:"tokens"`
-	CostUSD   float64 `json:"cost_usd"`
+	Harness  string  `json:"harness,omitempty"`
+	Project  string  `json:"project,omitempty"`
+	Sessions int     `json:"sessions"`
+	Tokens   int     `json:"tokens"`
+	CostUSD  float64 `json:"cost_usd"`
 }
 
 func queryGroups(d *db.DB, f filt, project bool, limit int) ([]groupStat, error) {
@@ -429,35 +471,35 @@ func querySessions(d *db.DB, f filt, o sessionOpts) ([]model.Session, int, error
 // ---------- handlers ----------
 
 type kpi struct {
-	Sessions             int     `json:"sessions"`
-	ArchivedSessions     int     `json:"archived_sessions"`
-	InputTokens          int     `json:"input_tokens"`
-	OutputTokens         int     `json:"output_tokens"`
-	ReasoningTokens      int     `json:"reasoning_tokens"`
-	CacheReadTokens      int     `json:"cache_read_tokens"`
-	CacheWriteTokens     int     `json:"cache_write_tokens"`
-	TotalTokens          int     `json:"total_tokens"`
-	EstCostUSD           float64 `json:"est_cost_usd"`
-	CostSource           string  `json:"cost_source"`
-	CacheHitPct          float64 `json:"cache_hit_pct"`
-	CacheHitAvailable    bool    `json:"cache_hit_available"`
-	CacheHitFormula      string  `json:"cache_hit_formula"`
-	ToolCalls            int     `json:"tool_calls"`
-	Commands             int     `json:"commands"`
-	ActiveMinutes        float64 `json:"active_minutes"`
-	ThroughputTPS        float64 `json:"throughput_tps"`
+	Sessions            int     `json:"sessions"`
+	ArchivedSessions    int     `json:"archived_sessions"`
+	InputTokens         int     `json:"input_tokens"`
+	OutputTokens        int     `json:"output_tokens"`
+	ReasoningTokens     int     `json:"reasoning_tokens"`
+	CacheReadTokens     int     `json:"cache_read_tokens"`
+	CacheWriteTokens    int     `json:"cache_write_tokens"`
+	TotalTokens         int     `json:"total_tokens"`
+	EstCostUSD          float64 `json:"est_cost_usd"`
+	CostSource          string  `json:"cost_source"`
+	CacheHitPct         float64 `json:"cache_hit_pct"`
+	CacheHitAvailable   bool    `json:"cache_hit_available"`
+	CacheHitFormula     string  `json:"cache_hit_formula"`
+	ToolCalls           int     `json:"tool_calls"`
+	Commands            int     `json:"commands"`
+	ActiveMinutes       float64 `json:"active_minutes"`
+	ThroughputTPS       float64 `json:"throughput_tps"`
 	ThroughputAvailable bool    `json:"throughput_available"`
 }
 
 type tokenStats struct {
-	InputTokens         int    `json:"input_tokens"`
-	OutputTokens        int    `json:"output_tokens"`
-	ReasoningTokens     int    `json:"reasoning_tokens"`
-	CacheReadTokens     int    `json:"cache_read_tokens"`
-	CacheWriteTokens    int    `json:"cache_write_tokens"`
-	TotalTokens         int    `json:"total_tokens"`
-	ToolCalls           int    `json:"tool_calls"`
-	Note                string `json:"note"`
+	InputTokens      int    `json:"input_tokens"`
+	OutputTokens     int    `json:"output_tokens"`
+	ReasoningTokens  int    `json:"reasoning_tokens"`
+	CacheReadTokens  int    `json:"cache_read_tokens"`
+	CacheWriteTokens int    `json:"cache_write_tokens"`
+	TotalTokens      int    `json:"total_tokens"`
+	ToolCalls        int    `json:"tool_calls"`
+	Note             string `json:"note"`
 }
 
 func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
@@ -533,7 +575,7 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 		EstCostUSD: agg.Cost, CostSource: costSource,
 		CacheHitPct: cacheHit, CacheHitAvailable: cacheOK,
 		CacheHitFormula: "cache_read / (input + cache_read)",
-		ToolCalls: toolCalls, Commands: commands,
+		ToolCalls:       toolCalls, Commands: commands,
 		ActiveMinutes: agg.ActiveSeconds / 60,
 	}
 	if agg.ActiveSeconds > 0 {
@@ -550,16 +592,16 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 		"range": map[string]any{
 			"from": f.from, "to": f.to, "harness": f.harness, "project": f.project,
 		},
-		"kpis":          k,
-		"token_stats":   ts,
-		"by_harness":    byHarness,
-		"by_project":    byProject,
-		"daily":         daily,
-		"heatmap":       heatmap,
-		"top_tools":     topTools,
-		"top_commands":  topCommands,
+		"kpis":            k,
+		"token_stats":     ts,
+		"by_harness":      byHarness,
+		"by_project":      byProject,
+		"daily":           daily,
+		"heatmap":         heatmap,
+		"top_tools":       topTools,
+		"top_commands":    topCommands,
 		"recent_sessions": recent,
-		"generated_at":  now,
+		"generated_at":    now,
 	})
 }
 

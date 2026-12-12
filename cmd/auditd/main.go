@@ -91,7 +91,7 @@ func main() {
 		coord.Start(ctx)
 	}
 
-	muxHandler := api.NewAPI(database, reg, coord.Hub())
+	muxHandler := api.NewAPI(database, reg, coord.Hub(), p)
 	srv := &http.Server{
 		Addr:              net.JoinHostPort(*host, strconv.Itoa(cfg.Port)),
 		Handler:           muxHandler,

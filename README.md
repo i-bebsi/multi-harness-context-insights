@@ -25,7 +25,7 @@ locks, or repairs them.
   paginated session table, adapter status, live SSE refresh and filters
   (time range, harness, project, search, sort).
 - **API**: `/api/health`, `/api/overview`, `/api/sessions`, `/api/adapters/status`,
-  `/api/events` (SSE), plus the embedded SPA.
+  `/api/pricing`, `/api/events` (SSE), plus the embedded SPA.
 - **Quality gates**: synthetic fixtures for all three harnesses, `go test -race`,
   and cross-compilation for linux/amd64, linux/arm64, darwin/amd64,
   darwin/arm64 and windows/amd64.
@@ -200,6 +200,8 @@ Environment overrides: `AGENT_CONTEXT_INSIGHTS_CONFIG`,
   paginated sessions (`items`, `total`).
 - `GET /api/adapters/status` — per-harness paths, found state, last sync,
   errors and counts.
+- `GET /api/pricing` — effective pricing table (default fallback + sorted
+  model rates) used for estimated costs.
 - `GET /api/events` — Server-Sent Events; the dashboard refreshes on new data.
 
 Timestamps in the API are Unix seconds. `/index.html` and unknown SPA routes

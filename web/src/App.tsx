@@ -78,6 +78,20 @@ type Adapter = {
   detail?: string
 }
 
+type Price = {
+  input_per_mtok: number
+  output_per_mtok: number
+  cache_read_per_mtok: number
+  cache_write_per_mtok: number
+}
+
+type PriceRow = Price & { model: string }
+
+type PricingTable = {
+  default: PriceRow
+  models: PriceRow[]
+}
+
 const HARNESS_LABEL: Record<string, string> = {
   hermes: 'Hermes',
   opencode: 'OpenCode',
@@ -88,6 +102,10 @@ const fmtInt = (n: number) => new Intl.NumberFormat('en-US').format(n || 0)
 const fmtTokens = (n: number) =>
   new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(n || 0)
 const fmtCost = (n: number) => `$${(n || 0).toFixed(4)}`
+const fmtPrice = (n: number) => {
+  if (!n) return '0'
+  return n.toFixed(4).replace(/0+$/, '').replace(/\.$/, '')
+}
 const fmtPct = (n: number) => `${((n || 0) * 100).toFixed(1)}%`
 const fmtDate = (ts: number) => new Date(ts * 1000).toLocaleString()
 const shortDate = (iso: string) => iso.slice(5)
@@ -137,6 +155,93 @@ function List({ title, rows }: { title: string; rows: { name: string; count: num
   )
 }
 
+function PricingView({ table, loading, error, onRetry }: { table: PricingTable | null; loading: boolean; error: string; onRetry: () => void }) {
+  if (error) {
+    return (
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Pricing</h2>
+        </div>
+        <div className="error-banner">
+          Could not load pricing: {error}
+          <button className="btn-small" onClick={onRetry}>Retry</button>
+        </div>
+      </section>
+    )
+  }
+  if (loading || !table) return <div className="loading">Loading pricing…</div>
+
+  const rows: PriceRow[] = [{ ...table.default, model: 'default (unknown model)' }, ...table.models]
+
+  return (
+    <>
+      <section className="panel pricing-panel">
+        <div className="panel-head">
+          <h2>Pricing</h2>
+          <span className="muted">USD per 1,000,000 tokens</span>
+        </div>
+        <div className="table-wrap">
+          <table className="pricing-table">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th className="num">Input</th>
+                <th className="num">Output</th>
+                <th className="num">Cache read</th>
+                <th className="num">Cache write</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.model} className={r.model.startsWith('default') ? 'fallback' : ''}>
+                  <td>
+                    <code>{r.model}</code>
+                    {r.model.startsWith('default') && <span className="tiny"> fallback</span>}
+                  </td>
+                  <td className="num">{fmtPrice(r.input_per_mtok)}</td>
+                  <td className="num">{fmtPrice(r.output_per_mtok)}</td>
+                  <td className="num">{fmtPrice(r.cache_read_per_mtok)}</td>
+                  <td className="num">{fmtPrice(r.cache_write_per_mtok)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="grid two">
+        <div className="panel">
+          <div className="panel-head">
+            <h2>Formula</h2>
+          </div>
+          <p className="mono small">
+            cost = (input×in_price + output×out_price + reasoning×out_price + cache_read×cache_read_price +
+            cache_write×cache_write_price) / 1,000,000
+          </p>
+        </div>
+        <div className="panel">
+          <div className="panel-head">
+            <h2>Notes</h2>
+          </div>
+          <ul className="notes-list">
+            <li>Reasoning tokens are billed as output.</li>
+            <li>Cache read and cache write have separate rates.</li>
+            <li>Harness-provided cost wins; this table is used for <code>estimated</code> costs.</li>
+            <li>Unknown models use the <code>default</code> row.</li>
+            <li>Pricing is loaded at startup; edit <code>pricing.json</code> and restart to apply.</li>
+          </ul>
+        </div>
+      </section>
+
+      <footer className="footer">
+        <p>
+          Prices are effective rates from the local pricing table. Harness databases are opened read-only and are never modified.
+        </p>
+      </footer>
+    </>
+  )
+}
+
 export default function App() {
   const [overview, setOverview] = useState<Overview | null>(null)
   const [sessions, setSessions] = useState<Session[]>([])
@@ -154,6 +259,11 @@ export default function App() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [live, setLive] = useState(false)
+  const [view, setView] = useState<'overview' | 'pricing'>('overview')
+  const [pricing, setPricing] = useState<PricingTable | null>(null)
+  const [pricingLoading, setPricingLoading] = useState(false)
+  const [pricingError, setPricingError] = useState('')
+  const [pricingRetry, setPricingRetry] = useState(0)
 
   useEffect(() => {
     if (range === 'custom') {
@@ -187,18 +297,18 @@ export default function App() {
 
     const qs = base.toString()
     Promise.all([
-      fetch('/api/overview?' + qs, { signal: controller.signal }).then((r) => {
+      fetch('api/overview?' + qs, { signal: controller.signal }).then((r) => {
         if (!r.ok) throw new Error(`overview: HTTP ${r.status}`)
         return r.json() as Promise<Overview>
       }),
       fetch(
-        '/api/sessions?' + base + '&limit=50&offset=' + offset + '&sort=' + encodeURIComponent(sort),
+        'api/sessions?' + base + '&limit=50&offset=' + offset + '&sort=' + encodeURIComponent(sort),
         { signal: controller.signal },
       ).then((r) => {
         if (!r.ok) throw new Error(`sessions: HTTP ${r.status}`)
         return r.json() as Promise<{ items: Session[]; total: number }>
       }),
-      fetch('/api/adapters/status', { signal: controller.signal }).then((r) => {
+      fetch('api/adapters/status', { signal: controller.signal }).then((r) => {
         if (!r.ok) throw new Error(`adapters: HTTP ${r.status}`)
         return r.json() as Promise<{ adapters: Adapter[] }>
       }),
@@ -222,12 +332,34 @@ export default function App() {
   }, [range, from, to, harness, project, q, sort, offset, tick])
 
   useEffect(() => {
-    const es = new EventSource('/api/events')
+    const es = new EventSource('api/events')
     es.onopen = () => setLive(true)
     es.onmessage = () => setTick((t) => t + 1)
     es.onerror = () => setLive(false)
     return () => es.close()
   }, [])
+
+  useEffect(() => {
+    if (view !== 'pricing' || pricing) return
+    const controller = new AbortController()
+    setPricingLoading(true)
+    fetch('api/pricing', { signal: controller.signal })
+      .then((r) => {
+        if (!r.ok) throw new Error(`pricing: HTTP ${r.status}`)
+        return r.json() as Promise<PricingTable>
+      })
+      .then((p) => {
+        setPricing(p)
+        setPricingError('')
+      })
+      .catch((err: Error) => {
+        if (err.name !== 'AbortError') setPricingError(err.message)
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setPricingLoading(false)
+      })
+    return () => controller.abort()
+  }, [view, pricing, pricingRetry])
 
   const projectOptions = useMemo(
     () => Array.from(new Set((overview?.by_project ?? []).map((p) => p.project))).sort(),
@@ -253,6 +385,10 @@ export default function App() {
           <p>Local, read-only visibility across Hermes, OpenCode and Claude Code.</p>
         </div>
         <div className="topbar-right">
+          <div className="view-switch" role="group" aria-label="View">
+            <button className={view === 'overview' ? 'active' : ''} onClick={() => setView('overview')}>Overview</button>
+            <button className={view === 'pricing' ? 'active' : ''} onClick={() => setView('pricing')}>Pricing</button>
+          </div>
           <span className={`live-pill ${live ? 'on' : ''}`}>{live ? 'Live' : 'Polling'}</span>
           <button onClick={() => setTick((t) => t + 1)}>Refresh</button>
         </div>
@@ -260,7 +396,8 @@ export default function App() {
 
       {error && <div className="error-banner">Could not load data: {error}</div>}
 
-      <section className="filters">
+      {view !== 'pricing' && (
+        <section className="filters">
         <div className="range-group" role="group" aria-label="Time range">
           {[
             ['today', 'Today'],
@@ -324,11 +461,20 @@ export default function App() {
           </select>
         </label>
       </section>
+      )}
 
-      {loading && !overview && <div className="loading">Loading…</div>}
-
-      {k && (
+      {view === 'pricing' ? (
+        <PricingView
+          table={pricing}
+          loading={pricingLoading}
+          error={pricingError}
+          onRetry={() => setPricingRetry((n) => n + 1)}
+        />
+      ) : (
         <>
+          {loading && !overview && <div className="loading">Loading…</div>}
+          {k && (
+            <>
           <section className="kpi-grid">
             <div className="kpi">
               <span className="kpi-label">Sessions</span>
@@ -622,6 +768,8 @@ export default function App() {
               costs take precedence. Harness databases are opened read-only and are never modified.
             </p>
           </footer>
+            </>
+          )}
         </>
       )}
     </div>

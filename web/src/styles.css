@@ -89,6 +89,31 @@ select {
   display: flex;
   align-items: center;
   gap: 0.6rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.view-switch {
+  display: flex;
+  gap: 0.2rem;
+  background: #0b1526;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.2rem;
+}
+
+.view-switch button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.8rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+}
+
+.view-switch button.active {
+  background: rgba(56, 189, 248, 0.16);
+  color: #bae6fd;
 }
 
 .live-pill {
@@ -136,6 +161,39 @@ select {
   background: rgba(56, 189, 248, 0.16);
   border-color: var(--accent);
   color: #bae6fd;
+}
+
+.pricing-panel .table-wrap {
+  max-height: none;
+}
+
+.pricing-table tr.fallback td {
+  background: rgba(250, 204, 21, 0.06);
+}
+
+.pricing-table td code {
+  color: #cbd5e1;
+}
+
+.notes-list {
+  margin: 0;
+  padding-left: 1.1rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.btn-small {
+  margin-left: 0.75rem;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.78rem;
+  border: 1px solid var(--border);
+  background: #0b1526;
+  color: var(--text);
+  border-radius: 6px;
+  cursor: pointer;
 }
 
 .field {

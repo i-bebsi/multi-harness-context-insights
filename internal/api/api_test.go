@@ -181,5 +181,46 @@ func TestAPIHealthAdaptersAndStatic(t *testing.T) {
 
 func apiNew(t *testing.T, d *db.DB, reg *adapters.Registry) http.Handler {
 	t.Helper()
-	return NewAPI(d, reg, watcher.NewHub())
+	return NewAPI(d, reg, watcher.NewHub(), pricing.DefaultPricing())
+}
+
+func TestAPIPricing(t *testing.T) {
+	d := testutil.OpenDB(t)
+	cfg := testutil.ConfigWith(filepath.Join(t.TempDir(), "missing.db"), filepath.Join(t.TempDir(), "missing.db"), filepath.Join(t.TempDir(), "missing"))
+	reg := adapters.NewRegistry(cfg, pricing.DefaultPricing(), d)
+	h := apiNew(t, d, reg)
+
+	_, body := do(t, h, "/api/pricing")
+	def := body["default"].(map[string]any)
+	if got := def["input_per_mtok"].(float64); got != 1 {
+		t.Errorf("default input = %v, want 1", got)
+	}
+	if got := def["output_per_mtok"].(float64); got != 3 {
+		t.Errorf("default output = %v, want 3", got)
+	}
+
+	models := body["models"].([]any)
+	if len(models) == 0 {
+		t.Fatal("models empty")
+	}
+	prev := ""
+	for _, it := range models {
+		m := it.(map[string]any)
+		name := m["model"].(string)
+		if name < prev {
+			t.Errorf("models not sorted: %q after %q", name, prev)
+		}
+		prev = name
+		if name == "claude-sonnet-4-5" {
+			if m["input_per_mtok"].(float64) != 3 || m["output_per_mtok"].(float64) != 15 {
+				t.Errorf("sonnet prices = %v/%v, want 3/15", m["input_per_mtok"], m["output_per_mtok"])
+			}
+		}
+	}
+
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/pricing", nil))
+	if rec.Code != http.StatusMethodNotAllowed {
+		t.Errorf("POST /api/pricing status = %d, want 405", rec.Code)
+	}
 }
