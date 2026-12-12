@@ -6,7 +6,9 @@ import (
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"agent-context-insights/internal/adapters"
@@ -181,7 +183,7 @@ func TestAPIHealthAdaptersAndStatic(t *testing.T) {
 
 func apiNew(t *testing.T, d *db.DB, reg *adapters.Registry) http.Handler {
 	t.Helper()
-	return NewAPI(d, reg, watcher.NewHub(), pricing.DefaultPricing())
+	return NewAPI(d, reg, watcher.NewHub(), pricing.DefaultPricing(), filepath.Join(t.TempDir(), "pricing.json"))
 }
 
 func TestAPIPricing(t *testing.T) {
@@ -219,8 +221,141 @@ func TestAPIPricing(t *testing.T) {
 	}
 
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/pricing", nil))
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPut, "/api/pricing", nil))
 	if rec.Code != http.StatusMethodNotAllowed {
-		t.Errorf("POST /api/pricing status = %d, want 405", rec.Code)
+		t.Errorf("PUT /api/pricing status = %d, want 405", rec.Code)
+	}
+}
+
+func TestAPIPricingCSVUpload(t *testing.T) {
+	d := testutil.OpenDB(t)
+	seedAPIData(t, d)
+	cfg := testutil.ConfigWith(filepath.Join(t.TempDir(), "missing.db"), filepath.Join(t.TempDir(), "missing.db"), filepath.Join(t.TempDir(), "missing"))
+	reg := adapters.NewRegistry(cfg, pricing.DefaultPricing(), d)
+	pricingPath := filepath.Join(t.TempDir(), "pricing.json")
+	h := NewAPI(d, reg, watcher.NewHub(), pricing.DefaultPricing(), pricingPath)
+
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/pricing.csv", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /api/pricing.csv = %d, want 200", rec.Code)
+	}
+	csvBody := rec.Body.String()
+	if !strings.Contains(csvBody, "model,input_per_mtok,output_per_mtok,cache_read_per_mtok,cache_write_per_mtok,source") {
+		t.Errorf("CSV header missing:\n%s", csvBody)
+	}
+	if !strings.Contains(csvBody, "oc-model,1,3,0.1,1.25,fallback") {
+		t.Errorf("CSV should include used model oc-model on fallback:\n%s", csvBody)
+	}
+
+	upload := "model,input_per_mtok,output_per_mtok,cache_read_per_mtok,cache_write_per_mtok,source\n" +
+		"claude-sonnet-4-5,4,20,0.4,5,pricing\n" +
+		"oc-model,2,8,0.2,2,fallback\n" +
+		"brand-new-model,1,2,0.1,1,pricing\n"
+	rec = httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/pricing", strings.NewReader(upload))
+	req.Header.Set("Content-Type", "text/csv")
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST /api/pricing = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+	var resp map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode upload response: %v", err)
+	}
+	if resp["added"].(float64) != 2 || resp["updated"].(float64) != 1 {
+		t.Errorf("added/updated = %v/%v, want 2/1", resp["added"], resp["updated"])
+	}
+	if resp["default_changed"].(bool) {
+		t.Error("default should not change")
+	}
+	if resp["recalculated"].(float64) < 1 {
+		t.Errorf("recalculated = %v, want >= 1", resp["recalculated"])
+	}
+	if resp["recalc_error"] != "" {
+		t.Errorf("recalc_error = %v", resp["recalc_error"])
+	}
+
+	raw, err := os.ReadFile(pricingPath)
+	if err != nil {
+		t.Fatalf("read pricing.json: %v", err)
+	}
+	var file struct {
+		Default pricing.ModelPrice            `json:"default"`
+		Models  map[string]pricing.ModelPrice `json:"models"`
+	}
+	if err := json.Unmarshal(raw, &file); err != nil {
+		t.Fatalf("decode pricing.json: %v", err)
+	}
+	if got := file.Models["oc-model"]; got.Input != 2 || got.Output != 8 || got.CacheRead != 0.2 || got.CacheWrite != 2 {
+		t.Errorf("oc-model price = %+v, want 2/8/0.2/2", got)
+	}
+	if got := file.Models["brand-new-model"]; got.Input != 1 || got.Output != 2 {
+		t.Errorf("brand-new-model price = %+v, want 1/2", got)
+	}
+
+	h2, ok, err := d.GetSession("opencode:h2")
+	if err != nil || !ok {
+		t.Fatalf("get opencode:h2: ok=%v err=%v", ok, err)
+	}
+	want := 2000*2/1e6 + 100*8/1e6 + 1000*0.2/1e6
+	if h2.EstCostUSD < want-1e-12 || h2.EstCostUSD > want+1e-12 {
+		t.Errorf("oc-model cost = %v, want ~%v", h2.EstCostUSD, want)
+	}
+	if h2.CostSource != "estimated" {
+		t.Errorf("cost source = %q, want estimated", h2.CostSource)
+	}
+	h1, ok, err := d.GetSession("hermes:h1")
+	if err != nil || !ok {
+		t.Fatalf("get hermes:h1: ok=%v err=%v", ok, err)
+	}
+	if h1.EstCostUSD != 0.5 || h1.CostSource != "harness" {
+		t.Errorf("harness session changed: cost=%v source=%q", h1.EstCostUSD, h1.CostSource)
+	}
+
+	_, body := do(t, h, "/api/pricing")
+	models := body["models"].([]any)
+	found := map[string]bool{}
+	for _, it := range models {
+		found[it.(map[string]any)["model"].(string)] = true
+	}
+	if !found["oc-model"] || !found["brand-new-model"] {
+		t.Error("uploaded models missing from /api/pricing")
+	}
+	ocPriced := false
+	for _, it := range body["used"].([]any) {
+		m := it.(map[string]any)
+		if m["model"].(string) == "oc-model" {
+			ocPriced = m["priced"].(bool)
+		}
+	}
+	if !ocPriced {
+		t.Error("oc-model should be marked priced after upload")
+	}
+}
+
+func TestAPIPricingCSVInvalid(t *testing.T) {
+	d := testutil.OpenDB(t)
+	cfg := testutil.ConfigWith(filepath.Join(t.TempDir(), "missing.db"), filepath.Join(t.TempDir(), "missing.db"), filepath.Join(t.TempDir(), "missing"))
+	reg := adapters.NewRegistry(cfg, pricing.DefaultPricing(), d)
+	pricingPath := filepath.Join(t.TempDir(), "pricing.json")
+	h := NewAPI(d, reg, watcher.NewHub(), pricing.DefaultPricing(), pricingPath)
+
+	body := "model,input_per_mtok,output_per_mtok,cache_read_per_mtok,cache_write_per_mtok,source\noc-model,-1,0,0,0,pricing\n"
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/pricing", strings.NewReader(body))
+	req.Header.Set("Content-Type", "text/csv")
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("POST /api/pricing = %d, want 400: %s", rec.Code, rec.Body.String())
+	}
+	if _, err := os.Stat(pricingPath); !os.IsNotExist(err) {
+		t.Errorf("pricing.json should not be written, err=%v", err)
+	}
+	_, body2 := do(t, h, "/api/pricing")
+	for _, it := range body2["models"].([]any) {
+		if it.(map[string]any)["model"].(string) == "oc-model" {
+			t.Error("oc-model appeared after an invalid upload")
+		}
 	}
 }

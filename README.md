@@ -19,7 +19,8 @@ locks, or repairs them.
 - **Claude Code**: recursive `.jsonl` scan, usage/cache tokens, tool_use/tool_result
   pairing, thinking/text extraction, command heads, append/truncate handling.
 - **Pricing**: editable JSON table per model, default fallback, `harness` vs
-  `estimated` cost source.
+  `estimated` cost source; CSV download/upload with a used-model list and
+  recalculation of local estimates.
 - **Dashboard**: KPI cards, token composition, daily bar chart, 365-day heatmap,
   by-harness/by-project breakdowns, top tools/commands, session cards, a
   paginated session table, adapter status, live SSE refresh and filters
@@ -181,8 +182,13 @@ Missing harnesses are reported as `offline`/`not installed`, not as errors.
 
 Reasoning tokens are billed as output. Harness-provided costs take precedence;
 otherwise the local table produces an `estimated` cost. Unknown models fall
-back to `default`. Editing pricing requires restarting the server (pricing is
-loaded at startup).
+back to `default`.
+
+The Pricing view can export the full effective table (fallback, configured
+models, and every model used in sessions) as `pricing.csv`, and upload a CSV
+to merge/upsert rows. Uploads write `pricing.json` atomically and recalculate
+`estimated`/`unknown` session costs with the new rates; harness-provided costs
+are kept. Manual edits to `pricing.json` still require a restart.
 
 Environment overrides: `AGENT_CONTEXT_INSIGHTS_CONFIG`,
 `AGENT_CONTEXT_INSIGHTS_PORT`, `AGENT_CONTEXT_INSIGHTS_DB`,
@@ -201,7 +207,13 @@ Environment overrides: `AGENT_CONTEXT_INSIGHTS_CONFIG`,
 - `GET /api/adapters/status` — per-harness paths, found state, last sync,
   errors and counts.
 - `GET /api/pricing` — effective pricing table (default fallback + sorted
-  model rates) used for estimated costs.
+  model rates) plus `used` (models in sessions with counts, stored cost and
+  price source) for estimated costs.
+- `GET /api/pricing.csv` — download the full effective table, including used
+  models that currently fall back to the default rate.
+- `POST /api/pricing` — upload a CSV (`model`, four rate columns, optional
+  `source`); merges/updates rows, writes `pricing.json`, and recalculates
+  local estimates. Invalid CSV returns 400 without changes.
 - `GET /api/events` — Server-Sent Events; the dashboard refreshes on new data.
 
 Timestamps in the API are Unix seconds. `/index.html` and unknown SPA routes

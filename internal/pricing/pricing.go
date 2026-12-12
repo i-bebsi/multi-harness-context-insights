@@ -9,20 +9,23 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 )
 
 // ModelPrice is per 1,000,000 tokens.
 type ModelPrice struct {
-	Input          float64 `json:"input_per_mtok"`
-	Output         float64 `json:"output_per_mtok"`
-	CacheRead      float64 `json:"cache_read_per_mtok"`
-	CacheWrite     float64 `json:"cache_write_per_mtok"`
+	Input      float64 `json:"input_per_mtok"`
+	Output     float64 `json:"output_per_mtok"`
+	CacheRead  float64 `json:"cache_read_per_mtok"`
+	CacheWrite float64 `json:"cache_write_per_mtok"`
 }
 
 // Pricing is the on-disk/on-memory price table.
 type Pricing struct {
 	Default ModelPrice            `json:"default"`
 	Models  map[string]ModelPrice `json:"models"`
+
+	mu sync.RWMutex
 }
 
 // DefaultPricing returns a conservative built-in table so the app works before
@@ -32,15 +35,15 @@ func DefaultPricing() *Pricing {
 	return &Pricing{
 		Default: ModelPrice{Input: 1, Output: 3, CacheRead: 0.1, CacheWrite: 1.25},
 		Models: map[string]ModelPrice{
-			"upstage/solar-mini-4-5:free":       {Input: 0, Output: 0, CacheRead: 0, CacheWrite: 0},
-			"deepseek-v4.1-flash-free":          {Input: 0, Output: 0, CacheRead: 0, CacheWrite: 0},
-			"claude-sonnet-4-5":                 {Input: 3, Output: 15, CacheRead: 0.3, CacheWrite: 3.75},
-			"claude-opus-4-5":                   {Input: 5, Output: 25, CacheRead: 0.5, CacheWrite: 6.25},
-			"claude-haiku-4-5":                  {Input: 1, Output: 5, CacheRead: 0.1, CacheWrite: 1.25},
-			"gpt-4o":                            {Input: 2.5, Output: 10, CacheRead: 1.25, CacheWrite: 2.5},
-			"gpt-4o-mini":                       {Input: 0.15, Output: 0.6, CacheRead: 0.0375, CacheWrite: 0.075},
-			"deepseek-chat":                     {Input: 0.27, Output: 1.15, CacheRead: 0.07, CacheWrite: 0.27},
-			"qwen3-coder":                       {Input: 0.4, Output: 1.6, CacheRead: 0.08, CacheWrite: 0.4},
+			"upstage/solar-mini-4-5:free": {Input: 0, Output: 0, CacheRead: 0, CacheWrite: 0},
+			"deepseek-v4.1-flash-free":    {Input: 0, Output: 0, CacheRead: 0, CacheWrite: 0},
+			"claude-sonnet-4-5":           {Input: 3, Output: 15, CacheRead: 0.3, CacheWrite: 3.75},
+			"claude-opus-4-5":             {Input: 5, Output: 25, CacheRead: 0.5, CacheWrite: 6.25},
+			"claude-haiku-4-5":            {Input: 1, Output: 5, CacheRead: 0.1, CacheWrite: 1.25},
+			"gpt-4o":                      {Input: 2.5, Output: 10, CacheRead: 1.25, CacheWrite: 2.5},
+			"gpt-4o-mini":                 {Input: 0.15, Output: 0.6, CacheRead: 0.0375, CacheWrite: 0.075},
+			"deepseek-chat":               {Input: 0.27, Output: 1.15, CacheRead: 0.07, CacheWrite: 0.27},
+			"qwen3-coder":                 {Input: 0.4, Output: 1.6, CacheRead: 0.08, CacheWrite: 0.4},
 		},
 	}
 }
@@ -96,6 +99,13 @@ func EnsureDefault(path string) {
 // name without provider, then by substring suffix (e.g. "sonnet"), then the
 // default entry. Unknown models therefore still get a deterministic estimate.
 func (p *Pricing) Lookup(model string) (ModelPrice, bool) {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	return p.lookup(model)
+}
+
+// lookup is the unsynchronized Lookup; callers must hold p.mu.
+func (p *Pricing) lookup(model string) (ModelPrice, bool) {
 	m := strings.TrimSpace(model)
 	if m == "" {
 		return p.Default, false
@@ -129,7 +139,9 @@ func (p *Pricing) Lookup(model string) (ModelPrice, bool) {
 
 // Cost estimates cost in USD for the given token counts.
 func (p *Pricing) Cost(model string, input, output, reasoning, cacheRead, cacheWrite int) (float64, bool) {
-	price, _ := p.Lookup(model)
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	price, _ := p.lookup(model)
 	// Lookup returns the default price for unknown models; the estimate is
 	// still deterministic, so report it as available.
 	cost := float64(input)*price.Input/1e6 +
@@ -138,6 +150,27 @@ func (p *Pricing) Cost(model string, input, output, reasoning, cacheRead, cacheW
 		float64(cacheRead)*price.CacheRead/1e6 +
 		float64(cacheWrite)*price.CacheWrite/1e6
 	return cost, true
+}
+
+// Snapshot returns a copy of the effective table. It is safe to use while an
+// upload replaces the pricing.
+func (p *Pricing) Snapshot() (ModelPrice, map[string]ModelPrice) {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	models := make(map[string]ModelPrice, len(p.Models))
+	for k, v := range p.Models {
+		models[k] = v
+	}
+	return p.Default, models
+}
+
+// Replace swaps in a fully merged table. The *Pricing pointer stays stable so
+// adapters holding it observe the new prices; the maps are replaced under lock.
+func (p *Pricing) Replace(defaultPrice ModelPrice, models map[string]ModelPrice) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.Default = defaultPrice
+	p.Models = models
 }
 
 // CacheHit returns cache_read / (input + cache_read). The second result is

@@ -196,6 +196,49 @@ select {
   cursor: pointer;
 }
 
+.pricing-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin: 0.75rem 0;
+}
+
+.pricing-actions .btn-small {
+  margin-left: 0;
+}
+
+.upload-button {
+  display: inline-block;
+  cursor: pointer;
+}
+
+.upload-button input {
+  display: none;
+}
+
+.pricing-hint {
+  margin: 0.75rem 0 0;
+}
+
+.pricing-msg {
+  padding: 0.6rem 0.8rem;
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+
+.pricing-msg.ok {
+  background: rgba(52, 211, 153, 0.1);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  color: #a7f3d0;
+}
+
+.pricing-msg.error {
+  background: rgba(248, 113, 113, 0.1);
+  border: 1px solid rgba(248, 113, 113, 0.4);
+  color: #fecaca;
+}
+
 .field {
   display: flex;
   flex-direction: column;

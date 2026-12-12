@@ -90,6 +90,16 @@ type PriceRow = Price & { model: string }
 type PricingTable = {
   default: PriceRow
   models: PriceRow[]
+  used: UsedModel[]
+}
+
+type UsedModel = {
+  model: string
+  sessions: number
+  tokens: number
+  cost_usd: number
+  priced: boolean
+  source: string
 }
 
 const HARNESS_LABEL: Record<string, string> = {
@@ -155,7 +165,14 @@ function List({ title, rows }: { title: string; rows: { name: string; count: num
   )
 }
 
-function PricingView({ table, loading, error, onRetry }: { table: PricingTable | null; loading: boolean; error: string; onRetry: () => void }) {
+function PricingView({ table, loading, error, onRetry, uploading, onUploadFile }: {
+  table: PricingTable | null
+  loading: boolean
+  error: string
+  onRetry: () => void
+  uploading: boolean
+  onUploadFile: (file: File) => void
+}) {
   if (error) {
     return (
       <section className="panel">
@@ -179,6 +196,23 @@ function PricingView({ table, loading, error, onRetry }: { table: PricingTable |
         <div className="panel-head">
           <h2>Pricing</h2>
           <span className="muted">USD per 1,000,000 tokens</span>
+        </div>
+        <div className="pricing-actions">
+          <a className="btn-small" href="api/pricing.csv" download>Download CSV</a>
+          <label className="btn-small upload-button">
+            Upload CSV
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              disabled={uploading}
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                e.currentTarget.value = ''
+                if (file) onUploadFile(file)
+              }}
+            />
+          </label>
+          {uploading && <span className="muted small">Uploading…</span>}
         </div>
         <div className="table-wrap">
           <table className="pricing-table">
@@ -207,6 +241,38 @@ function PricingView({ table, loading, error, onRetry }: { table: PricingTable |
             </tbody>
           </table>
         </div>
+        <p className="muted small pricing-hint">
+          The CSV includes every model used in sessions, even those currently on the default fallback (uploaded rows become explicit entries). Upload merges rows: it adds or updates models and leaves unlisted models unchanged. Estimated sessions are recalculated with the new rates; harness-provided costs are kept.
+        </p>
+      </section>
+
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Models used</h2>
+          <span className="muted">{table.used.length} model(s) in sessions</span>
+        </div>
+        {table.used.length === 0 ? (
+          <p className="muted">No sessions yet.</p>
+        ) : (
+          <div className="table-wrap">
+            <table className="pricing-table">
+              <thead>
+                <tr><th>Model</th><th className="num">Sessions</th><th className="num">Tokens</th><th className="num">Stored cost</th><th>Price source</th></tr>
+              </thead>
+              <tbody>
+                {table.used.map((u) => (
+                  <tr key={u.model}>
+                    <td><code>{u.model}</code></td>
+                    <td className="num">{fmtInt(u.sessions)}</td>
+                    <td className="num">{fmtInt(u.tokens)}</td>
+                    <td className="num">{fmtCost(u.cost_usd)}</td>
+                    <td>{u.priced ? <span className="tiny ok-text">pricing</span> : <span className="tiny">default fallback</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <section className="grid two">
@@ -228,7 +294,7 @@ function PricingView({ table, loading, error, onRetry }: { table: PricingTable |
             <li>Cache read and cache write have separate rates.</li>
             <li>Harness-provided cost wins; this table is used for <code>estimated</code> costs.</li>
             <li>Unknown models use the <code>default</code> row.</li>
-            <li>Pricing is loaded at startup; edit <code>pricing.json</code> and restart to apply.</li>
+            <li>Uploads rewrite <code>pricing.json</code> and recalculate local estimates; manual edits still require a restart.</li>
           </ul>
         </div>
       </section>
@@ -264,6 +330,8 @@ export default function App() {
   const [pricingLoading, setPricingLoading] = useState(false)
   const [pricingError, setPricingError] = useState('')
   const [pricingRetry, setPricingRetry] = useState(0)
+  const [pricingMsg, setPricingMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
+  const [pricingUploading, setPricingUploading] = useState(false)
 
   useEffect(() => {
     if (range === 'custom') {
@@ -361,6 +429,37 @@ export default function App() {
     return () => controller.abort()
   }, [view, pricing, pricingRetry])
 
+  async function uploadPricingFile(file: File) {
+    if (file.size > 1024 * 1024) {
+      setPricingMsg({ kind: 'error', text: 'File too large (max 1 MB).' })
+      return
+    }
+    setPricingUploading(true)
+    setPricingMsg(null)
+    try {
+      const res = await fetch('api/pricing', {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/csv' },
+        body: file,
+      })
+      const data = (await res.json().catch(() => null)) as any
+      if (!res.ok) throw new Error(data?.error || `pricing upload: HTTP ${res.status}`)
+      const bits: string[] = []
+      if ((data?.added ?? 0) > 0) bits.push(`added ${data.added}`)
+      if ((data?.updated ?? 0) > 0) bits.push(`updated ${data.updated}`)
+      if (data?.default_changed) bits.push('default updated')
+      setPricingMsg({
+        kind: 'ok',
+        text: `Prices saved${bits.length ? ` (${bits.join(', ')})` : ''}. Recalculated ${data?.recalculated ?? 0} estimated session(s).${data?.recalc_error ? ` Warning: ${data.recalc_error}` : ''}`,
+      })
+      setPricing(null)
+    } catch (err) {
+      setPricingMsg({ kind: 'error', text: `Upload failed: ${(err as Error).message}` })
+    } finally {
+      setPricingUploading(false)
+    }
+  }
+
   const projectOptions = useMemo(
     () => Array.from(new Set((overview?.by_project ?? []).map((p) => p.project))).sort(),
     [overview],
@@ -395,6 +494,7 @@ export default function App() {
       </header>
 
       {error && <div className="error-banner">Could not load data: {error}</div>}
+      {pricingMsg && <div className={`pricing-msg ${pricingMsg.kind}`}>{pricingMsg.text}</div>}
 
       {view !== 'pricing' && (
         <section className="filters">
@@ -469,6 +569,8 @@ export default function App() {
           loading={pricingLoading}
           error={pricingError}
           onRetry={() => setPricingRetry((n) => n + 1)}
+          uploading={pricingUploading}
+          onUploadFile={uploadPricingFile}
         />
       ) : (
         <>

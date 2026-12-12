@@ -7,6 +7,8 @@ import (
 	"io/fs"
 	"math"
 	"net/http"
+	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -23,20 +25,22 @@ import (
 var webDist embed.FS
 
 type Server struct {
-	db      *db.DB
-	reg     *adapters.Registry
-	hub     *watcher.Hub
-	pricing *pricing.Pricing
+	db          *db.DB
+	reg         *adapters.Registry
+	hub         *watcher.Hub
+	pricing     *pricing.Pricing
+	pricingPath string
 }
 
-func NewAPI(d *db.DB, reg *adapters.Registry, hub *watcher.Hub, p *pricing.Pricing) http.Handler {
-	s := &Server{db: d, reg: reg, hub: hub, pricing: p}
+func NewAPI(d *db.DB, reg *adapters.Registry, hub *watcher.Hub, p *pricing.Pricing, pricingPath string) http.Handler {
+	s := &Server{db: d, reg: reg, hub: hub, pricing: p, pricingPath: pricingPath}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/health", s.handleHealth)
 	mux.HandleFunc("/api/overview", s.handleOverview)
 	mux.HandleFunc("/api/sessions", s.handleSessions)
 	mux.HandleFunc("/api/adapters/status", s.handleAdapterStatus)
-	mux.HandleFunc("/api/pricing", s.handlePricing)
+	mux.HandleFunc("/api/pricing", s.handlePricingRequest)
+	mux.HandleFunc("/api/pricing.csv", s.handlePricingCSV)
 	mux.HandleFunc("/api/events", s.handleEvents)
 	mux.Handle("/", staticHandler())
 	return mux
@@ -65,20 +69,45 @@ type priceRow struct {
 	CacheWrite float64 `json:"cache_write_per_mtok"`
 }
 
-type pricingView struct {
-	Default priceRow   `json:"default"`
-	Models  []priceRow `json:"models"`
+type usedModel struct {
+	Model    string  `json:"model"`
+	Sessions int     `json:"sessions"`
+	Tokens   int64   `json:"tokens"`
+	CostUSD  float64 `json:"cost_usd"`
+	Priced   bool    `json:"priced"`
+	Source   string  `json:"source"` // pricing | default
 }
 
-func (s *Server) handlePricing(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		w.Header().Set("Allow", http.MethodGet)
+type pricingView struct {
+	Default priceRow    `json:"default"`
+	Models  []priceRow  `json:"models"`
+	Used    []usedModel `json:"used"`
+}
+
+func (s *Server) handlePricingRequest(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		s.handlePricing(w, r)
+	case http.MethodPost:
+		s.handlePricingUpload(w, r)
+	default:
+		w.Header().Set("Allow", "GET, POST")
 		writeErr(w, http.StatusMethodNotAllowed, "method not allowed")
+	}
+}
+
+// handlePricing returns the effective price list plus the models used in the
+// database, with counts and whether each uses an explicit price or fallback.
+func (s *Server) handlePricing(w http.ResponseWriter, r *http.Request) {
+	used, err := s.usedModels()
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "load used models: "+err.Error())
 		return
 	}
-	models := make([]priceRow, 0, len(s.pricing.Models))
-	for name, p := range s.pricing.Models {
-		models = append(models, priceRow{
+	defaultPrice, models := s.pricing.Snapshot()
+	rows := make([]priceRow, 0, len(models))
+	for name, p := range models {
+		rows = append(rows, priceRow{
 			Model:      name,
 			Input:      p.Input,
 			Output:     p.Output,
@@ -86,12 +115,258 @@ func (s *Server) handlePricing(w http.ResponseWriter, r *http.Request) {
 			CacheWrite: p.CacheWrite,
 		})
 	}
-	sort.Slice(models, func(i, j int) bool { return models[i].Model < models[j].Model })
-	d := s.pricing.Default
+	sort.Slice(rows, func(i, j int) bool { return rows[i].Model < rows[j].Model })
 	writeJSON(w, http.StatusOK, pricingView{
-		Default: priceRow{Model: "default", Input: d.Input, Output: d.Output, CacheRead: d.CacheRead, CacheWrite: d.CacheWrite},
-		Models:  models,
+		Default: priceRow{
+			Model:      "default",
+			Input:      defaultPrice.Input,
+			Output:     defaultPrice.Output,
+			CacheRead:  defaultPrice.CacheRead,
+			CacheWrite: defaultPrice.CacheWrite,
+		},
+		Models: rows,
+		Used:   used,
 	})
+}
+
+func (s *Server) usedModels() ([]usedModel, error) {
+	rows, err := s.db.Query(`
+		SELECT model, COUNT(*), SUM(total_tokens), SUM(est_cost_usd)
+		FROM unified_sessions
+		GROUP BY model
+		ORDER BY COUNT(*) DESC, model ASC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := make([]usedModel, 0, 16)
+	for rows.Next() {
+		var (
+			model    string
+			sessions int
+			tokens   int64
+			cost     float64
+		)
+		if err := rows.Scan(&model, &sessions, &tokens, &cost); err != nil {
+			return nil, err
+		}
+		_, priced := s.pricing.Lookup(model)
+		source := "default"
+		if priced {
+			source = "pricing"
+		}
+		label := model
+		if label == "" {
+			label = "(blank)"
+		}
+		out = append(out, usedModel{
+			Model:    label,
+			Sessions: sessions,
+			Tokens:   tokens,
+			CostUSD:  cost,
+			Priced:   priced,
+			Source:   source,
+		})
+	}
+	return out, rows.Err()
+}
+
+func (s *Server) pricingCSVRows(defaultPrice pricing.ModelPrice, models map[string]pricing.ModelPrice, used []usedModel) []pricing.CSVRow {
+	rows := make([]pricing.CSVRow, 0, len(models)+len(used)+1)
+	rows = append(rows, pricing.CSVRow{Model: "default", Price: defaultPrice, Source: "default"})
+	configured := make(map[string]bool, len(models))
+	for name, p := range models {
+		rows = append(rows, pricing.CSVRow{Model: name, Price: p, Source: "pricing"})
+		configured[name] = true
+	}
+	for _, u := range used {
+		if configured[u.Model] {
+			continue
+		}
+		price, ok := s.pricing.Lookup(u.Model)
+		source := "fallback"
+		if ok {
+			source = "pricing"
+		}
+		rows = append(rows, pricing.CSVRow{Model: u.Model, Price: price, Source: source})
+	}
+	sort.Slice(rows[1:], func(i, j int) bool { return rows[i+1].Model < rows[j+1].Model })
+	return rows
+}
+
+// handlePricingCSV exports the full effective table: the fallback row, every
+// configured model, and every model used in the database (using the fallback
+// price when it has no explicit entry).
+func (s *Server) handlePricingCSV(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", http.MethodGet)
+		writeErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	defaultPrice, models := s.pricing.Snapshot()
+	used, err := s.usedModels()
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "load used models: "+err.Error())
+		return
+	}
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="pricing.csv"`)
+	if err := pricing.WriteCSV(w, s.pricingCSVRows(defaultPrice, models, used)); err != nil {
+		fmt.Fprintf(w, "error: %v\n", err)
+	}
+}
+
+// handlePricingUpload merges a CSV into the active table, writes pricing.json
+// atomically, and recalculates local estimates with the new rates.
+func (s *Server) handlePricingUpload(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	rows, err := pricing.ParseCSV(r.Body)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	oldDefault, oldModels := s.pricing.Snapshot()
+	newDefault := oldDefault
+	newModels := make(map[string]pricing.ModelPrice, len(oldModels)+len(rows))
+	for name, p := range oldModels {
+		newModels[name] = p
+	}
+	added, updated := 0, 0
+	defaultChanged := false
+	for _, row := range rows {
+		if row.Model == "default" {
+			if row.Price != oldDefault {
+				newDefault = row.Price
+				defaultChanged = true
+			}
+			continue
+		}
+		old, exists := oldModels[row.Model]
+		if !exists {
+			newModels[row.Model] = row.Price
+			added++
+		} else if old != row.Price {
+			newModels[row.Model] = row.Price
+			updated++
+		}
+	}
+	if added == 0 && updated == 0 && !defaultChanged {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":              true,
+			"added":           0,
+			"updated":         0,
+			"default_changed": false,
+			"recalculated":    0,
+			"recalc_error":    "",
+		})
+		return
+	}
+	if err := writePricingFile(s.pricingPath, newDefault, newModels); err != nil {
+		writeErr(w, http.StatusInternalServerError, "write pricing.json: "+err.Error())
+		return
+	}
+	s.pricing.Replace(newDefault, newModels)
+	recalculated, recalcErr := s.recalculateCosts()
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":              true,
+		"added":           added,
+		"updated":         updated,
+		"default_changed": defaultChanged,
+		"recalculated":    recalculated,
+		"recalc_error":    recalcErr,
+	})
+}
+
+func writePricingFile(path string, defaultPrice pricing.ModelPrice, models map[string]pricing.ModelPrice) error {
+	if path == "" {
+		return nil
+	}
+	payload := struct {
+		Default pricing.ModelPrice            `json:"default"`
+		Models  map[string]pricing.ModelPrice `json:"models"`
+	}{Default: defaultPrice, Models: models}
+	raw, err := json.MarshalIndent(payload, "", "  ")
+	if err != nil {
+		return err
+	}
+	raw = append(raw, '\n')
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(dir, ".pricing-*.tmp")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+	if _, err := tmp.Write(raw); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Chmod(0o644); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmpName, path)
+}
+
+// recalculateCosts rewrites estimated/unknown session costs with the active
+// pricing. Harness-provided costs are left untouched.
+func (s *Server) recalculateCosts() (int, string) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return 0, err.Error()
+	}
+	defer tx.Rollback()
+
+	rows, err := tx.Query(`
+		SELECT id, model, input_tokens, output_tokens, reasoning_tokens, cache_read_tokens, cache_write_tokens
+		FROM unified_sessions
+		WHERE cost_source IN ('estimated', 'unknown')`)
+	if err != nil {
+		return 0, err.Error()
+	}
+	type todo struct {
+		id   string
+		cost float64
+	}
+	todos := make([]todo, 0, 64)
+	for rows.Next() {
+		var (
+			id         string
+			model      string
+			input      int
+			output     int
+			reasoning  int
+			cacheRead  int
+			cacheWrite int
+		)
+		if err := rows.Scan(&id, &model, &input, &output, &reasoning, &cacheRead, &cacheWrite); err != nil {
+			rows.Close()
+			return 0, err.Error()
+		}
+		cost, _ := s.pricing.Cost(model, input, output, reasoning, cacheRead, cacheWrite)
+		todos = append(todos, todo{id: id, cost: cost})
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return 0, err.Error()
+	}
+	rows.Close()
+	for _, t := range todos {
+		if _, err := tx.Exec(`UPDATE unified_sessions SET est_cost_usd=?, cost_source='estimated' WHERE id=?`, t.cost, t.id); err != nil {
+			return 0, err.Error()
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err.Error()
+	}
+	return len(todos), ""
 }
 
 // ---------- filters / range ----------
