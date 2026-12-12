@@ -338,17 +338,17 @@ data. If SSE is unavailable it shows `Polling`; use Refresh manually.
 
 ### Opening it from a phone or other device
 
-By default the server listens on `127.0.0.1` (this machine only). To let a
+By default the server listens on `127.0.0.1` (loopback only). To let a
 phone/other device on the same LAN open it, restart with the machine's LAN
 IPv4:
 
 ```bash
-./bin/agent-context-insights --host 192.168.1.13 --port 9120
+./bin/agent-context-insights --host <LAN_IP> --port 9120
 ```
 
-Then open `http://192.168.1.13:9120/` on the phone. Confirm the IP with
-`hostname -I` on the machine and make sure both are on the same subnet
-(e.g. `192.168.1.0/24`). Use `http://`, not `https://`.
+Then open `http://<LAN_IP>:9120/` on the phone. Replace `<LAN_IP>` with the
+result of `hostname -I` on the machine and make sure both are on the same
+subnet. Use `http://`, not `https://`.
 
 This has no authentication. Keep it on a trusted home/office LAN; for access
 outside the LAN, use an SSH tunnel (`ssh -L 9120:127.0.0.1:9120 host`) or a
@@ -455,21 +455,22 @@ ssh -L 9120:127.0.0.1:9120 user@server
 then open `http://127.0.0.1:9120/` locally. Do not bind `0.0.0.0` on an
 untrusted network; if you must, use a firewall/reverse proxy with auth.
 
-**Phone cannot open `http://192.168.1.13:9120`**
+**Phone cannot open `http://<LAN_IP>:9120`**
 
-- Check the machine's LAN IP with `hostname -I` (should include
-  `192.168.1.13` in this setup) and that the phone is on the same Wi-Fi/LAN,
+- Check the machine's LAN IP with `hostname -I` (it should include the IP
+  you use in the URL) and that the phone is on the same Wi-Fi/LAN,
   not mobile data or a guest/VLAN network.
 - If the server was started without `--host`, it is loopback-only. Restart it
-  with `--host 192.168.1.13 --port 9120` and re-check `ss -ltnp 'sport = :9120'`
-  (it should show `192.168.1.13:9120`, not `127.0.0.1:9120`).
+  with `--host <LAN_IP> --port 9120` and re-check `ss -ltnp 'sport = :9120'`
+  (it should show `<LAN_IP>:9120`, not `127.0.0.1:9120`).
 - If the router/access point has client/AP isolation or a guest-network policy,
   disable it for this network/device, or use the main network.
 - Allow the phone's browser/local-network permission if the OS prompts (iOS
   "Local Network", Android privacy prompts).
 - If a host firewall is active, allow TCP 9120 from the phone/subnet, e.g.
-  `sudo ufw allow from 192.168.1.0/24 to any port 9120 proto tcp` (adjust the
-  subnet; this machine currently has ufw/firewalld/nftables inactive).
+  `sudo ufw allow from <LAN_SUBNET> to any port 9120 proto tcp` (replace
+  `<LAN_SUBNET>` with your LAN CIDR, e.g. `192.168.1.0/24`; enable the
+  equivalent rule for your firewall if needed).
 - Try a different browser/private tab, and disable any phone VPN that might
   route LAN traffic oddly. If the IP changed via DHCP, use the new IP or set a
   DHCP reservation.

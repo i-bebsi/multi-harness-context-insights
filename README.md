@@ -262,8 +262,8 @@ Root launchers:
 - `throughput_tps` is non-cache work tokens divided by summed active seconds.
 - Tool/command names are normalized (`bash`, `read`, `edit`, `write`, `grep`,
   `glob`, `compress`, `other`); command heads are extracted from shell input.
-- OpenCode currently contributes 1 session / 0 events in this environment;
-  the adapter and schema tests still cover v2/legacy paths.
+- OpenCode adapter supports both the v2 (`session_message`) and legacy
+  (`message`) schemas with automatic fallback; its tests cover both paths.
 - This is a local monitoring tool, not an accounting/billing system. Treat
   `estimated` costs as estimates.
 

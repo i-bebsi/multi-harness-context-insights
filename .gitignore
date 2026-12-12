@@ -4,15 +4,58 @@
 /web/node_modules/
 /web/dist/
 
-# Local databases and scratch
+# Local databases, logs and scratch
 *.db
 *.db-wal
 *.db-shm
-/mygithub
+*.db-journal
+*.sqlite
+*.sqlite3
+*.log
+*.log.*
+tmp/
+temp/
+.cache/
+coverage/
+coverage.out
+*.coverprofile
 
-# Environment / editor
+# Secrets and credentials
 .env
 .env.*
 !.env.example
+!.env.sample
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa
+id_rsa.*
+id_ed25519
+id_ed25519.*
+id_ecdsa
+id_ecdsa.*
+.netrc
+.git-credentials
+.npmrc
+.aws/
+.gcloud/
+.ssh/
+credentials/
+secrets/
+*secret*
+/mygithub
+
+# Editor / OS / local files
 .DS_Store
 Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Test binaries
+*.test
