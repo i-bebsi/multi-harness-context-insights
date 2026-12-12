@@ -1,0 +1,257 @@
+# Agent Context Insights
+
+Local-first, read-only observability for AI coding agents. One Go binary reads
+Hermes Agent, OpenCode and Claude Code data, normalizes it into a single SQLite
+database, and serves a dark web dashboard plus a JSON/SSE API.
+
+The harness databases/files are opened read-only. The app never writes to,
+locks, or repairs them.
+
+## Features
+
+- **Unified schema** for sessions, tool/command events, per-file Claude totals,
+  ingest cursors and daily rollups.
+- **Incremental ingestion** with byte/line cursors, truncation/rotation reset,
+  and idempotent re-syncs. Incomplete trailing JSONL lines are ignored.
+- **Hermes**: `state.db` (including `profiles/*/state.db`), schema-tolerant.
+- **OpenCode**: `opencode.db` v2 (`session_message`) and legacy (`message`)
+  schemas, with automatic fallback.
+- **Claude Code**: recursive `.jsonl` scan, usage/cache tokens, tool_use/tool_result
+  pairing, thinking/text extraction, command heads, append/truncate handling.
+- **Pricing**: editable JSON table per model, default fallback, `harness` vs
+  `estimated` cost source.
+- **Dashboard**: KPI cards, token composition, daily bar chart, 365-day heatmap,
+  by-harness/by-project breakdowns, top tools/commands, session cards, a
+  paginated session table, adapter status, live SSE refresh and filters
+  (time range, harness, project, search, sort).
+- **API**: `/api/health`, `/api/overview`, `/api/sessions`, `/api/adapters/status`,
+  `/api/events` (SSE), plus the embedded SPA.
+- **Quality gates**: synthetic fixtures for all three harnesses, `go test -race`,
+  and cross-compilation for linux/amd64, linux/arm64, darwin/amd64,
+  darwin/arm64 and windows/amd64.
+
+## Quick start
+
+Requirements: Go 1.26+ (the module toolchain is auto-fetched if needed),
+Node 20+ / npm for the frontend build, and internet access for the first
+build (Go modules and npm packages). No Docker is required.
+
+The project includes cross-platform launcher scripts:
+
+| OS | Build | Build + run |
+| --- | --- | --- |
+| macOS / Linux | `./build.sh` | `./run.sh` |
+| Windows (PowerShell) | `\build.ps1` | `\run.ps1` |
+
+First run builds `web/` and the Go binary, then starts the server.
+
+macOS / Linux:
+
+```bash
+./run.sh
+```
+
+Windows PowerShell:
+
+```powershell
+.\run.ps1
+```
+
+Open <http://127.0.0.1:9120/>.
+
+Script options (both platforms):
+
+- `./build.sh` / `.\build.ps1` — build only (frontend + binary).
+- `./run.sh --no-build` / `.\run.ps1 --no-build` — run the existing binary.
+- `./run.sh --build-only` / `.\run.ps1 --build-only` — build and exit.
+- App flags are forwarded, e.g. `./run.sh --host 192.168.1.13 --port 9120`,
+  `.\run.ps1 --host 192.168.1.13 --port 9120`, or `./run.sh --once`.
+- If PowerShell blocks the script:
+  `powershell -ExecutionPolicy Bypass -File .\run.ps1`.
+- If `./run.sh` reports a permission error:
+  `chmod +x run.sh build.sh`.
+
+The scripts check for Go and Node and print install hints; they do not
+install them automatically. On macOS/Linux, `make build` still works for
+developers:
+
+```bash
+make build
+./bin/agent-context-insights
+```
+
+### Accessing from a phone or other device on the LAN
+
+The default bind address is loopback-only (`127.0.0.1`), so other devices
+cannot reach it. To expose it on the machine's LAN IPv4, restart with:
+
+macOS / Linux:
+
+```bash
+./run.sh --host 192.168.1.13 --port 9120
+```
+
+Windows PowerShell:
+
+```powershell
+.\run.ps1 --host 192.168.1.13 --port 9120
+```
+
+then open `http://192.168.1.13:9120/` from a device on the same subnet.
+Use the actual LAN IPv4 (`hostname -I`); do not use `0.0.0.0` unless you also
+control the firewall/router. The dashboard has no login, so keep it on a
+trusted LAN or use an SSH tunnel/VPN for remote access.
+
+One-shot sync (no server):
+
+macOS / Linux:
+
+```bash
+./run.sh --once
+```
+
+Windows PowerShell:
+
+```powershell
+.\run.ps1 --once
+```
+
+Useful flags: `--config`, `--port`, `--db-path`, `--pricing`, `--host`,
+`--no-watch`, `--version`. Run `--help` on the binary for the full list; the
+launcher scripts forward these flags.
+
+Default data/app locations:
+
+- App DB: `~/.agent-context-insights/insights.db` (WAL, `synchronous=NORMAL`)
+- Pricing: `~/.agent-context-insights/pricing.json`
+- Config: `~/.agent-context-insights/config.json` (optional)
+
+## Data sources
+
+| Harness | Default locations |
+| --- | --- |
+| Hermes | `~/.hermes/state.db`, `$HERMES_HOME/state.db`, `%LOCALAPPDATA%\hermes\state.db`, plus `profiles/*/state.db` |
+| OpenCode | `$XDG_DATA_HOME/opencode/opencode.db`, `~/.local/share/opencode/opencode.db`, `~/Library/Application Support/opencode/opencode.db`, `%USERPROFILE%\.local\share\opencode\opencode.db` |
+| Claude Code | `~/.claude/projects/**/*.jsonl`, `$CLAUDE_CONFIG_DIR/projects/**/*.jsonl`, `%USERPROFILE%\.claude\projects\**\*.jsonl` |
+
+Override a source with `hermes.path`, `opencode.path`, `claude.path` in
+`config.json`, or `AGENT_CONTEXT_INSIGHTS_HERMES_PATH`,
+`AGENT_CONTEXT_INSIGHTS_OPENCODE_PATH`, `AGENT_CONTEXT_INSIGHTS_CLAUDE_PATH`.
+For Claude, the path is the projects root (or a directory/file containing
+`.jsonl` files); the scanner is recursive.
+
+Missing harnesses are reported as `offline`/`not installed`, not as errors.
+
+## Configuration
+
+`config.json` (all fields optional; defaults are used when absent):
+
+```json
+{
+  "port": 9120,
+  "db_path": "~/.agent-context-insights/insights.db",
+  "pricing_path": "~/.agent-context-insights/pricing.json",
+  "debounce_ms": 500,
+  "hermes": { "path": "", "enabled": true },
+  "opencode": { "path": "", "enabled": true },
+  "claude": { "path": "", "enabled": true }
+}
+```
+
+`pricing.json` uses USD per 1,000,000 tokens:
+
+```json
+{
+  "default": {
+    "input_per_mtok": 1,
+    "output_per_mtok": 3,
+    "cache_read_per_mtok": 0.1,
+    "cache_write_per_mtok": 1.25
+  },
+  "models": {
+    "claude-sonnet-4-5": {
+      "input_per_mtok": 3,
+      "output_per_mtok": 15,
+      "cache_read_per_mtok": 0.3,
+      "cache_write_per_mtok": 3.75
+    }
+  }
+}
+```
+
+Reasoning tokens are billed as output. Harness-provided costs take precedence;
+otherwise the local table produces an `estimated` cost. Unknown models fall
+back to `default`. Editing pricing requires restarting the server (pricing is
+loaded at startup).
+
+Environment overrides: `AGENT_CONTEXT_INSIGHTS_CONFIG`,
+`AGENT_CONTEXT_INSIGHTS_PORT`, `AGENT_CONTEXT_INSIGHTS_DB`,
+`AGENT_CONTEXT_INSIGHTS_PRICING`, `AGENT_CONTEXT_INSIGHTS_HERMES_PATH`,
+`AGENT_CONTEXT_INSIGHTS_OPENCODE_PATH`,
+`AGENT_CONTEXT_INSIGHTS_CLAUDE_PATH`, `AGENT_CONTEXT_INSIGHTS_DEBOUNCE_MS`.
+
+## API
+
+- `GET /api/health` — liveness and total row counts.
+- `GET /api/overview?range=today|7d|30d|all|custom&from=&to=&harness=&project=`
+  — KPIs, token stats, daily series, heatmap, breakdowns, top tools/commands,
+  recent sessions.
+- `GET /api/sessions?range=...&harness=&project=&q=&sort=&limit=&offset=` —
+  paginated sessions (`items`, `total`).
+- `GET /api/adapters/status` — per-harness paths, found state, last sync,
+  errors and counts.
+- `GET /api/events` — Server-Sent Events; the dashboard refreshes on new data.
+
+Timestamps in the API are Unix seconds. `/index.html` and unknown SPA routes
+serve the dashboard with HTTP 200.
+
+## Development
+
+```bash
+make test      # go test ./...
+make race      # go test -race ./...
+make cross     # binaries for all five targets in dist/
+make clean
+```
+
+Tests use synthetic fixtures only (`internal/testutil`): Hermes SQLite,
+OpenCode v2/legacy/mixed schemas, and Claude JSONL with append, no-op,
+partial-line and truncation cases. They assert source hashes are unchanged,
+cumulative totals in SQL (not just adapter results), idempotent re-syncs, and
+FK-safe insert ordering.
+
+Project layout:
+
+```
+cmd/auditd                 CLI/server
+internal/adapters          hermes, opencode, claude-code, normalize, registry
+internal/db                schema, upserts, cursors, per-file totals, rollups
+internal/paths             OS-aware path resolution
+internal/pricing           JSON pricing + cache hit
+internal/api               REST/SSE + embedded SPA
+internal/watcher           fsnotify + fingerprint fallback, debounce, SSE hub
+internal/config            config/env loading
+web/                       React + TypeScript dashboard (Vite)
+```
+
+Root launchers:
+
+- `build.sh` / `run.sh` — macOS/Linux build and build+run.
+- `build.ps1` / `run.ps1` — Windows PowerShell equivalents.
+
+## Notes and limits
+
+- The default bind address is `127.0.0.1`. For other devices, use an SSH tunnel
+  (`ssh -L 9120:127.0.0.1:9120 user@host`) rather than exposing the service.
+- `active_minutes` sums per-session wall-clock spans; it is not wall-clock
+  activity across overlapping sessions.
+- `throughput_tps` is non-cache work tokens divided by summed active seconds.
+- Tool/command names are normalized (`bash`, `read`, `edit`, `write`, `grep`,
+  `glob`, `compress`, `other`); command heads are extracted from shell input.
+- OpenCode currently contributes 1 session / 0 events in this environment;
+  the adapter and schema tests still cover v2/legacy paths.
+- This is a local monitoring tool, not an accounting/billing system. Treat
+  `estimated` costs as estimates.
+
+See [docs/user-manual.md](docs/user-manual.md) for installation, services,
+configuration, usage and troubleshooting.

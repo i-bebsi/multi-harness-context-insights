@@ -1,0 +1,18 @@
+# Build outputs
+/bin/
+/dist/
+/web/node_modules/
+/web/dist/
+
+# Local databases and scratch
+*.db
+*.db-wal
+*.db-shm
+/mygithub
+
+# Environment / editor
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
