@@ -841,3 +841,12 @@ tr:last-child td {
     min-width: 0;
   }
 }
+
+/* ---------- Overview v2 ---------- */
+.donut-wrap { position: relative; display: grid; place-items: center; }
+.donut-center {
+  position: absolute; inset: 0; display: grid; place-content: center;
+  text-align: center; gap: 2px; pointer-events: none;
+}
+.donut-center strong { font-size: 15px; }
+.donut-center span { font-size: 11px; color: var(--muted); }
