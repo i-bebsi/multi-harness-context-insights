@@ -121,39 +121,45 @@ export default function OverviewV2({
 
   return (
     <>
-      <section className="v2-toolbar">
-        <strong className="v2-brand">Context Insights</strong>
-        <a className="btn-small" href="#v2-paths" title="Jump to Harness & Paths">
-          ⚙ Harness &amp; Paths
-        </a>
-        <label className="field">
-          Harness
-          <select value={harness} onChange={(e) => onHarness(e.target.value)}>
-            <option value="all">All</option>
-            <option value="hermes">Hermes</option>
-            <option value="opencode">OpenCode</option>
-            <option value="claude-code">Claude Code</option>
-          </select>
-        </label>
-        <span className="v2-badge">v{data?.version ?? '…'}</span>
-        <span className="spacer" />
-        {RANGE_CHIPS.map(([value, label]) => (
-          <button
-            key={value}
-            className={range === value ? 'chip active' : 'chip'}
-            onClick={() => onRange(value)}
-          >
-            {label}
-          </button>
-        ))}
-        {range === 'custom' && (
-          <span className="date-range">
-            <input type="date" value={from} onChange={(e) => onFrom(e.target.value)} />
-            <span>→</span>
-            <input type="date" value={to} onChange={(e) => onTo(e.target.value)} />
-          </span>
-        )}
-      </section>
+      <header className="topbar v2-topbar">
+        <div>
+          <h1>Context Insights</h1>
+          <p>{rangeLabel(range, from, to)}</p>
+        </div>
+        <div className="topbar-right">
+          <a className="btn-small" href="#v2-paths" title="Jump to Harness & Paths">
+            ⚙ Harness &amp; Paths
+          </a>
+          <label className="field">
+            Harness
+            <select value={harness} onChange={(e) => onHarness(e.target.value)}>
+              <option value="all">All</option>
+              <option value="hermes">Hermes</option>
+              <option value="opencode">OpenCode</option>
+              <option value="claude-code">Claude Code</option>
+            </select>
+          </label>
+          <span className="v2-badge">v{data?.version ?? '…'}</span>
+          <div className="range-group" role="group" aria-label="Time range">
+            {RANGE_CHIPS.map(([value, label]) => (
+              <button
+                key={value}
+                className={range === value ? 'chip active' : 'chip'}
+                onClick={() => onRange(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {range === 'custom' && (
+            <div className="date-range">
+              <input type="date" value={from} onChange={(e) => onFrom(e.target.value)} />
+              <span>→</span>
+              <input type="date" value={to} onChange={(e) => onTo(e.target.value)} />
+            </div>
+          )}
+        </div>
+      </header>
 
       {error && <div className="error-banner">Could not load overview-v2: {error}</div>}
       {loading && !data && <div className="loading">Loading…</div>}
