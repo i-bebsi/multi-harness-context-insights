@@ -342,8 +342,22 @@ select {
   background: none; border: none; font-size: 15px; opacity: 0.7; padding: 2px;
 }
 .kpi-action:hover { opacity: 1; }
-.kpi-key-input { display: flex; gap: 6px; margin-top: 8px; align-items: center; flex-wrap: wrap; }
-.kpi-key-input input { flex: 1; min-width: 120px; padding: 4px 6px; }
+
+.modal-overlay {
+  position: fixed; inset: 0; z-index: 80;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex; align-items: center; justify-content: center;
+}
+.modal {
+  background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+  padding: 20px; width: min(400px, 92vw);
+  display: flex; flex-direction: column; gap: 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+.modal h3 { margin: 0; font-size: 1rem; }
+.modal input { width: 100%; padding: 8px 10px; box-sizing: border-box; font: inherit; }
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.modal code { font-size: 12px; }
 
 .kpi-label {
   font-size: 0.75rem;
@@ -355,12 +369,6 @@ select {
 .kpi strong {
   font-size: 1.45rem;
   letter-spacing: -0.02em;
-}
-
-.kpi strong.kpi-sm {
-  font-size: 0.8rem;
-  white-space: nowrap;
-  letter-spacing: -0.01em;
 }
 
 .kpi-sub {

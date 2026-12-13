@@ -177,6 +177,30 @@ export default function OverviewV2({
       {error && <div className="error-banner">Could not load overview-v2: {error}</div>}
       {loading && !data && <div className="loading">Loading…</div>}
 
+      {showKeyInput && (
+        <div className="modal-overlay" onClick={() => setShowKeyInput(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h3>Set LiteLLM API key</h3>
+            <p className="muted small">
+              Key to read Actual Cost &amp; Alias from the LiteLLM gateway via <code>/key/info</code>. Stored locally in your browser.
+            </p>
+            <input
+              type="password"
+              placeholder="sk-…"
+              value={keyInput}
+              onChange={(e) => setKeyInput(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') saveLitellmKey() }}
+              autoFocus
+            />
+            {ll?.configured && <p className="muted small">Current alias: "{ll.alias || '(none)'}". Save empty to clear the key.</p>}
+            <div className="modal-actions">
+              <button className="btn-small" onClick={saveLitellmKey}>Save</button>
+              <button className="btn-small" onClick={() => setShowKeyInput(false)}>Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div ref={exportRef}>
       {k && (
         <div className={"v2-body" + (refreshing ? " is-loading" : "")} aria-busy={refreshing}>
@@ -191,8 +215,7 @@ export default function OverviewV2({
             />
             <Kpi
               label="Actual Cost"
-              value={!ll ? '—' : ll.configured ? fmtCost2(ll.spend) : 'not configured'}
-              valueClass={ll && !ll.configured ? 'kpi-sm' : undefined}
+              value={!ll ? '—' : ll.configured ? fmtCost2(ll.spend) : '-'}
               sub={!ll ? 'LiteLLM' : ll.error ? 'LiteLLM: ' + ll.error : ll.configured ? 'LiteLLM · key total' : 'set key via Alias Key card'}
             />
             <Kpi
@@ -208,32 +231,17 @@ export default function OverviewV2({
             />
             <Kpi
               label="Alias Key"
-              value={!ll ? '—' : ll.configured ? ll.alias || '(no alias)' : 'not configured'}
-              valueClass={ll && !ll.configured ? 'kpi-sm' : undefined}
+              value={!ll ? '—' : ll.configured ? ll.alias || '(no alias)' : '-'}
               sub={ll?.configured ? (ll.alias ? 'LiteLLM key' : 'no alias set on key') : 'LiteLLM API key'}
             >
               <button
                 className="kpi-action"
                 title="Set LiteLLM API key"
                 aria-label="Set LiteLLM API key"
-                onClick={() => setShowKeyInput((v) => !v)}
+                onClick={() => setShowKeyInput(true)}
               >
                 🔑
               </button>
-              {showKeyInput && (
-                <div className="kpi-key-input">
-                  <input
-                    type="password"
-                    placeholder="sk-…"
-                    value={keyInput}
-                    onChange={(e) => setKeyInput(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter') saveLitellmKey() }}
-                    autoFocus
-                  />
-                  <button className="btn-small" onClick={saveLitellmKey}>Save</button>
-                  <button className="btn-small" onClick={() => setShowKeyInput(false)}>Cancel</button>
-                </div>
-              )}
             </Kpi>
           </div>
           <DualChart days={(data?.daily ?? []).slice(-30)} title={rangeLabel(range, from, to)} />
@@ -522,11 +530,11 @@ function RankList({ title, sub, rows }: {
   )
 }
 
-function Kpi({ label, value, sub, valueClass, children }: { label: string; value: string; sub: string; valueClass?: string; children?: ReactNode }) {
+function Kpi({ label, value, sub, children }: { label: string; value: string; sub: string; children?: ReactNode }) {
   return (
     <div className="kpi v2-kpi">
       <span className="kpi-label">{label}</span>
-      <strong className={valueClass}>{value}</strong>
+      <strong>{value}</strong>
       <span className="kpi-sub">{sub}</span>
       {children}
     </div>
