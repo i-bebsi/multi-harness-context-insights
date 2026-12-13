@@ -108,9 +108,9 @@ func TestLitellmNon200(t *testing.T) {
 
 func TestLitellmKeyAlias(t *testing.T) {
 	cases := []struct {
-		name    string
-		body    string
-		want    string
+		name string
+		body string
+		want string
 	}{
 		{"flat alias", `{"key_name":"user-k","key_alias":"my-alias"}`, "my-alias"},
 		{"flat name only", `{"key_name":"user-k"}`, "user-k"},

@@ -61,7 +61,7 @@ func litellmSpend(ctx context.Context, key string, from, to float64) (float64, e
 			return sum, fmt.Errorf("litellm spend logs HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
 		}
 		var pl struct {
-			Data       []struct {
+			Data []struct {
 				Spend float64 `json:"spend"`
 			} `json:"data"`
 			TotalPages int `json:"total_pages"`
