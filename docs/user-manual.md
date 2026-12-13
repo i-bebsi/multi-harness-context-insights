@@ -357,6 +357,16 @@ stretching a card.
   If no lifetime data exists it shows "n/a".
 - **Panels**: By Project, Harnesses, Tool Calls and Command Executions ranked
   lists.
+- **Skill Loaded**: skills invoked through their harness skill tools (Hermes
+  `skill_view`, Claude Code `Skill`), with load counts and session counts per
+  skill.
+- **Recent sessions**: the six most recently updated sessions as cards —
+  harness badge, project, title, last-message preview, turns/steps, tokens,
+  cost, tool/command counts and model.
+
+Schema version 2: on the first start after upgrading, existing ingest cursors
+are dropped once and every source is re-parsed (idempotent) so past skill
+invocations are backfilled into the new events.
 
 ### Sessions
 

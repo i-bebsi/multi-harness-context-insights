@@ -215,8 +215,8 @@ Environment overrides: `AGENT_CONTEXT_INSIGHTS_CONFIG`,
   — KPIs, token stats, daily series, heatmap, breakdowns, top tools/commands,
   recent sessions.
 - `GET /api/overview-v2?range=...` — same query parameters as `/api/overview`;
-  KPIs, token stats, timing stats, daily series, heatmap, by-harness/by-project
-  and top tools/commands for the Overview v2 tab.
+  KPIs, token stats, timing stats, daily series, heatmap, by-harness/by-project,
+  top tools/commands, loaded skills and recent sessions for the Overview v2 tab.
 - `GET /api/sessions?range=...&harness=&project=&q=&sort=&limit=&offset=` —
   paginated sessions (`items`, `total`).
 - `GET /api/adapters/status` — per-harness paths, found state, last sync,
