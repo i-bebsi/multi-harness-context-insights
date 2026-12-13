@@ -65,7 +65,14 @@ func NormalizeTool(name string) string {
 		return mapped
 	}
 	// Strip common prefixes/namespaces: "mcp__server__bash", "tools.bash".
-	if i := strings.LastIndexAny(n, "__.:"); i >= 0 {
+	// Only "__" is a separator here — splitting on any underscore would turn
+	// "mcp__x__skill_view" into "view" and lose snake_case tool names.
+	if i := strings.LastIndex(n, "__"); i >= 0 {
+		if mapped, ok := toolMap[n[i+2:]]; ok {
+			return mapped
+		}
+	}
+	if i := strings.LastIndexAny(n, ".:"); i >= 0 {
 		if mapped, ok := toolMap[n[i+1:]]; ok {
 			return mapped
 		}
