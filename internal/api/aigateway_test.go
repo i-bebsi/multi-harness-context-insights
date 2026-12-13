@@ -8,9 +8,9 @@ import (
 	"testing"
 )
 
-// fakeLiteLLM starts an httptest server serving GET /key/info with the given
-// body, temporarily pointing litellmBase at it.
-func fakeLiteLLM(t *testing.T, keyInfo string, status int) {
+// fakeAIGateway starts an httptest server serving GET /key/info with the given
+// body, temporarily pointing aigatewayBase at it.
+func fakeAIGateway(t *testing.T, keyInfo string, status int) {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/key/info" {
@@ -26,12 +26,12 @@ func fakeLiteLLM(t *testing.T, keyInfo string, status int) {
 		w.Write([]byte(keyInfo))
 	}))
 	t.Cleanup(srv.Close)
-	old := litellmBase
-	litellmBase = srv.URL
-	t.Cleanup(func() { litellmBase = old })
+	old := aigatewayBase
+	aigatewayBase = srv.URL
+	t.Cleanup(func() { aigatewayBase = old })
 }
 
-func TestLitellmKeyInfo(t *testing.T) {
+func TestAIGatewayKeyInfo(t *testing.T) {
 	cases := []struct {
 		name      string
 		body      string
@@ -47,10 +47,10 @@ func TestLitellmKeyInfo(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			fakeLiteLLM(t, c.body, http.StatusOK)
-			spend, alias, err := litellmKeyInfo(context.Background(), "sk-test")
+			fakeAIGateway(t, c.body, http.StatusOK)
+			spend, alias, err := aigatewayKeyInfo(context.Background(), "sk-test")
 			if err != nil {
-				t.Fatalf("litellmKeyInfo: %v", err)
+				t.Fatalf("aigatewayKeyInfo: %v", err)
 			}
 			if spend != c.wantSpend {
 				t.Errorf("spend=%v want %v", spend, c.wantSpend)
@@ -62,22 +62,22 @@ func TestLitellmKeyInfo(t *testing.T) {
 	}
 }
 
-func TestLitellmKeyInfoNon200(t *testing.T) {
-	fakeLiteLLM(t, `{}`, http.StatusForbidden)
-	if _, _, err := litellmKeyInfo(context.Background(), "sk-bad"); err == nil {
+func TestAIGatewayKeyInfoNon200(t *testing.T) {
+	fakeAIGateway(t, `{}`, http.StatusForbidden)
+	if _, _, err := aigatewayKeyInfo(context.Background(), "sk-bad"); err == nil {
 		t.Fatal("expected error for non-200 /key/info response")
 	}
 }
 
-func TestHandleLiteLLMStatusNoKey(t *testing.T) {
+func TestHandleAIGatewayStatusNoKey(t *testing.T) {
 	s := &Server{}
-	req := httptest.NewRequest(http.MethodGet, "/api/litellm/status?range=7d", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/aigateway/status?range=7d", nil)
 	rec := httptest.NewRecorder()
-	s.handleLiteLLMStatus(rec, req)
+	s.handleAIGatewayStatus(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status=%d want 200", rec.Code)
 	}
-	var out litellmStatus
+	var out aigatewayStatus
 	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
@@ -86,17 +86,17 @@ func TestHandleLiteLLMStatusNoKey(t *testing.T) {
 	}
 }
 
-func TestHandleLiteLLMStatusKeySet(t *testing.T) {
-	fakeLiteLLM(t, `{"key":"k","info":{"key_name":"user-k","key_alias":"my-alias","spend":0.5}}`, http.StatusOK)
+func TestHandleAIGatewayStatusKeySet(t *testing.T) {
+	fakeAIGateway(t, `{"key":"k","info":{"key_name":"user-k","key_alias":"my-alias","spend":0.5}}`, http.StatusOK)
 	s := &Server{}
-	req := httptest.NewRequest(http.MethodGet, "/api/litellm/status?range=7d", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/aigateway/status?range=7d", nil)
 	req.Header.Set("Authorization", "Bearer sk-test")
 	rec := httptest.NewRecorder()
-	s.handleLiteLLMStatus(rec, req)
+	s.handleAIGatewayStatus(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status=%d want 200", rec.Code)
 	}
-	var out litellmStatus
+	var out aigatewayStatus
 	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
 		t.Fatalf("decode: %v", err)
 	}

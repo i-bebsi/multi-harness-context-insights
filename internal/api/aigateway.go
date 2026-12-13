@@ -10,26 +10,26 @@ import (
 	"strings"
 )
 
-// litellmBase is the LiteLLM / AIGateway root. Spend and key-info endpoints
-// live at the ROOT of the proxy, not under /v1. It is a var so tests can point
-// it at an httptest server.
-var litellmBase = "http://10.30.103.19:4000"
+// aigatewayBase is the AIGateway root. Spend and key-info endpoints live at the
+// ROOT of the proxy, not under /v1. It is a var so tests can point it at an
+// httptest server.
+var aigatewayBase = "http://10.30.103.19:4000"
 
-type litellmStatus struct {
+type aigatewayStatus struct {
 	Configured bool    `json:"configured"`
 	Spend      float64 `json:"spend"`
 	Alias      string  `json:"alias"`
 	Error      string  `json:"error,omitempty"`
 }
 
-// handleLiteLLMStatus is a CORS-free relay to the LiteLLM /key/info endpoint.
+// handleAIGatewayStatus is a CORS-free relay to the AIGateway /key/info endpoint.
 // The browser sends the stored key as an Authorization Bearer header; it is
 // never persisted server-side.
 //
-// A LiteLLM virtual key is typically allowed only llm_api_routes and /key/info,
+// A gateway virtual key is typically allowed only llm_api_routes and /key/info,
 // so the key's own tracked spend and alias both come from a single /key/info
 // call (spend is the key's cumulative total, not range-filtered).
-func (s *Server) handleLiteLLMStatus(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleAIGatewayStatus(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		w.Header().Set("Allow", http.MethodGet)
 		writeErr(w, http.StatusMethodNotAllowed, "method not allowed")
@@ -37,22 +37,22 @@ func (s *Server) handleLiteLLMStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	key := strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
 	if key == "" {
-		writeJSON(w, http.StatusOK, litellmStatus{Configured: false})
+		writeJSON(w, http.StatusOK, aigatewayStatus{Configured: false})
 		return
 	}
-	spend, alias, err := litellmKeyInfo(r.Context(), key)
-	out := litellmStatus{Configured: true, Spend: spend, Alias: alias}
+	spend, alias, err := aigatewayKeyInfo(r.Context(), key)
+	out := aigatewayStatus{Configured: true, Spend: spend, Alias: alias}
 	if err != nil {
 		out.Error = err.Error()
 	}
 	writeJSON(w, http.StatusOK, out)
 }
 
-// litellmKeyInfo fetches GET /key/info for the given key and returns its total
+// aigatewayKeyInfo fetches GET /key/info for the given key and returns its total
 // tracked spend (USD) and its alias (falling back to key_name). Handles both
 // response shapes: flat (<=1.74) and wrapped {key, info} (>=1.81).
-func litellmKeyInfo(ctx context.Context, key string) (spend float64, alias string, err error) {
-	u := litellmBase + "/key/info?" + url.Values{"key": {key}}.Encode()
+func aigatewayKeyInfo(ctx context.Context, key string) (spend float64, alias string, err error) {
+	u := aigatewayBase + "/key/info?" + url.Values{"key": {key}}.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
 		return 0, "", err
@@ -65,7 +65,7 @@ func litellmKeyInfo(ctx context.Context, key string) (spend float64, alias strin
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return 0, "", fmt.Errorf("litellm key info HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+		return 0, "", fmt.Errorf("aigateway key info HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
 	}
 	var flat struct {
 		KeyName  string  `json:"key_name"`

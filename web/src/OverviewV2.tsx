@@ -58,7 +58,7 @@ type OverviewV2Data = {
   recent_sessions: Session[]
 }
 
-type LiteLLMStatus = {
+type AIGatewayStatus = {
   configured: boolean
   spend: number
   alias: string
@@ -96,7 +96,7 @@ export default function OverviewV2({
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
-  const [ll, setLl] = useState<LiteLLMStatus | null>(null)
+  const [ll, setLl] = useState<AIGatewayStatus | null>(null)
   const [keyVer, setKeyVer] = useState(0)
   const [showKeyInput, setShowKeyInput] = useState(false)
   const [keyInput, setKeyInput] = useState('')
@@ -142,24 +142,24 @@ export default function OverviewV2({
   const prevFilterKey = useRef(`${range}|${from}|${to}|${harness}|${project}`)
   const prevManual = useRef(0)
 
-  // LiteLLM actual cost + key alias: fetched when the range or the stored key
+  // AIGateway actual cost + key alias: fetched when the range or the stored key
   // changes. The key lives in browser localStorage; it is relayed to the Go
   // backend as an Authorization header and never persisted server-side.
   useEffect(() => {
     const controller = new AbortController()
-    const key = localStorage.getItem('aci-litellm-key') ?? ''
+    const key = localStorage.getItem('aci-aigateway-key') ?? ''
     if (!key) {
       setLl({ configured: false, spend: 0, alias: '' })
       return () => controller.abort()
     }
     const qs = rangeQuery(range, from, to, harness, project).toString()
-    fetch('api/litellm/status?' + qs, {
+    fetch('api/aigateway/status?' + qs, {
       signal: controller.signal,
       headers: { Authorization: 'Bearer ' + key },
     })
       .then((r) => {
-        if (!r.ok) throw new Error(`litellm: HTTP ${r.status}`)
-        return r.json() as Promise<LiteLLMStatus>
+        if (!r.ok) throw new Error(`aigateway: HTTP ${r.status}`)
+        return r.json() as Promise<AIGatewayStatus>
       })
       .then(setLl)
       .catch((err: Error) => {
@@ -169,10 +169,10 @@ export default function OverviewV2({
     return () => controller.abort()
   }, [range, from, to, harness, project, keyVer])
 
-  function saveLitellmKey() {
+  function saveAIGatewayKey() {
     const v = keyInput.trim()
-    if (v) localStorage.setItem('aci-litellm-key', v)
-    else localStorage.removeItem('aci-litellm-key')
+    if (v) localStorage.setItem('aci-aigateway-key', v)
+    else localStorage.removeItem('aci-aigateway-key')
     setKeyInput('')
     setShowKeyInput(false)
     setKeyVer((n) => n + 1)
@@ -187,21 +187,21 @@ export default function OverviewV2({
       {showKeyInput && (
         <div className="modal-overlay" onClick={() => setShowKeyInput(false)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <h3>Set LiteLLM API key</h3>
+            <h3>Set AIGateway API key</h3>
             <p className="muted small">
-              Key to read Actual Cost &amp; Alias from the LiteLLM gateway via <code>/key/info</code>. Stored locally in your browser.
+              Key to read Actual Cost &amp; Alias from the AIGateway via <code>/key/info</code>. Stored locally in your browser.
             </p>
             <input
               type="password"
               placeholder="sk-…"
               value={keyInput}
               onChange={(e) => setKeyInput(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') saveLitellmKey() }}
+              onKeyDown={(e) => { if (e.key === 'Enter') saveAIGatewayKey() }}
               autoFocus
             />
             {ll?.configured && <p className="muted small">Current alias: "{ll.alias || '(none)'}". Save empty to clear the key.</p>}
             <div className="modal-actions">
-              <button className="btn-small" onClick={saveLitellmKey}>Save</button>
+              <button className="btn-small" onClick={saveAIGatewayKey}>Save</button>
               <button className="btn-small" onClick={() => setShowKeyInput(false)}>Cancel</button>
             </div>
           </div>
@@ -224,7 +224,7 @@ export default function OverviewV2({
               label="Actual Cost"
               value={!ll ? '—' : ll.configured ? fmtCost2(ll.spend) : 'not configured'}
               valueClass={ll && !ll.configured ? 'kpi-sm' : undefined}
-              sub={!ll ? 'LiteLLM' : ll.error ? 'LiteLLM: ' + ll.error : ll.configured ? 'LiteLLM · key total' : 'set key via Alias Key'}
+              sub={!ll ? 'AIGateway' : ll.error ? 'AIGateway: ' + ll.error : ll.configured ? 'AIGateway · key total' : 'set key via Alias Key'}
             />
             <Kpi
               label="Cache Hit"
@@ -241,12 +241,12 @@ export default function OverviewV2({
               label="Alias Key"
               value={!ll ? '—' : ll.configured ? ll.alias || '(no alias)' : 'not configured'}
               valueClass={ll && !ll.configured ? 'kpi-sm' : undefined}
-              sub={ll?.configured ? (ll.alias ? 'LiteLLM key' : 'no alias set on key') : 'LiteLLM API key'}
+              sub={ll?.configured ? (ll.alias ? 'AIGateway key' : 'no alias set on key') : 'AIGateway API key'}
             >
               <button
                 className="kpi-action"
-                title="Set LiteLLM API key"
-                aria-label="Set LiteLLM API key"
+                title="Set AIGateway API key"
+                aria-label="Set AIGateway API key"
                 onClick={() => setShowKeyInput(true)}
               >
                 🔑
