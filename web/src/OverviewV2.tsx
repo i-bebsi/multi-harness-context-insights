@@ -187,7 +187,9 @@ export default function OverviewV2({
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <h3>Set AIGateway API key</h3>
             <p className="muted small">
-              Key to read Actual Cost &amp; Alias from the AIGateway (http://10.30.103.19:4000/v1). [enter] Stored locally in your browser.
+              Key to read Actual Cost &amp; Alias from the AIGateway (http://10.30.103.19:4000/v1).
+              <br />
+              Stored locally in your browser.
             </p>
             <input
               type="password"
