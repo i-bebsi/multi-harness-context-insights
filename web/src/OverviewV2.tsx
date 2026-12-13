@@ -247,16 +247,9 @@ export default function OverviewV2({
             </Kpi>
           </div>
           <DualChart days={(data?.daily ?? []).slice(-30)} title={rangeLabel(range, from, to)} />
-          <div className="panel v2-activity">
-            <div className="panel-head">
-              <h2>Activity</h2>
-              <span className="muted">sessions</span>
-            </div>
-            <ActivityHeatmap days={data?.heatmap ?? []} />
-          </div>
         </section>
 
-        <section className="grid two">
+        <section className="grid v2-stats">
           <DonutCard
             title="Token Stats"
             sub={`${fmtTokens(data?.token_stats.total_tokens ?? 0)} total`}
@@ -282,6 +275,13 @@ export default function OverviewV2({
               { label: 'Model & other', value: data?.timing_stats.model_seconds ?? 0, color: TOKEN_COLORS.input },
             ]}
           />
+          <div className="panel v2-activity">
+            <div className="panel-head">
+              <h2>Activity</h2>
+              <span className="muted">sessions</span>
+            </div>
+            <ActivityHeatmap days={data?.heatmap ?? []} />
+          </div>
         </section>
 
         <section className="v2-lists">
