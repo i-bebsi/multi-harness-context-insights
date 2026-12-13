@@ -298,6 +298,7 @@ export default function App() {
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState('')
   const overviewRef = useRef<HTMLDivElement>(null)
+  const overviewV2Ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (range === 'custom') {
@@ -516,6 +517,79 @@ export default function App() {
     }
   }
 
+  // Export Overview v2 as a single A4-landscape page: the whole dashboard is
+  // captured once and scaled (contain, centered) to fit one page.
+  async function exportOverviewV2Pdf() {
+    const element = overviewV2Ref.current
+    if (!element || exporting) return
+    setExporting(true)
+    setExportError('')
+    const previousTheme = document.documentElement.dataset.theme
+    // Produce a print-friendly light PDF even when the dashboard is dark.
+    document.documentElement.dataset.theme = 'light'
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    try {
+      const [{ default: jsPDF }, { default: html2canvas }] = await Promise.all([
+        import('jspdf'),
+        import('html2canvas'),
+      ])
+      const canvas = await html2canvas(element, {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: '#ffffff',
+        logging: false,
+      })
+      const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true })
+      const margin = 10
+      const headerHeight = 20
+      const pageWidth = pdf.internal.pageSize.getWidth()
+      const pageHeight = pdf.internal.pageSize.getHeight()
+      const contentWidth = pageWidth - margin * 2
+      const contentHeight = pageHeight - margin * 2 - headerHeight
+
+      pdf.setFillColor(255, 255, 255)
+      pdf.rect(0, 0, pageWidth, pageHeight, 'F')
+      pdf.setTextColor(15, 23, 42)
+      pdf.setFontSize(16)
+      pdf.text('Agent Context Insights — Overview v2', margin, 14)
+      pdf.setFontSize(9)
+      pdf.setTextColor(71, 85, 105)
+      const filters: string[] = []
+      if (harness !== 'all') filters.push(`harness: ${harness}`)
+      if (project !== 'all') filters.push(`project: ${project}`)
+      if (q) filters.push(`query: ${q}`)
+      const filterText = filters.length ? ` · Filters: ${filters.join(' · ')}` : ''
+      pdf.text(
+        `Range: ${rangeLabel(range, from, to)}${filterText} · Generated: ${new Date().toLocaleString()}`,
+        margin,
+        19,
+      )
+
+      const drawWidth = contentWidth
+      const drawHeight = canvas.height * (drawWidth / canvas.width)
+      const fit = Math.min(1, contentHeight / drawHeight)
+      const imgWidth = drawWidth * fit
+      const imgHeight = drawHeight * fit
+      pdf.addImage(
+        canvas.toDataURL('image/jpeg', 0.95),
+        'JPEG',
+        margin + (contentWidth - imgWidth) / 2,
+        headerHeight + (contentHeight - imgHeight) / 2,
+        imgWidth,
+        imgHeight,
+      )
+
+      pdf.save(
+        `agent-context-insights-overview-v2_${rangePart(range, from, to)}_${timestampStamp()}.pdf`,
+      )
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : 'Could not create the PDF')
+    } finally {
+      document.documentElement.dataset.theme = previousTheme || theme
+      setExporting(false)
+    }
+  }
+
   const k = overview?.kpis
   const ts = overview?.token_stats
   const tokenTotal = ts
@@ -543,6 +617,15 @@ export default function App() {
               className="btn-small export-button"
               onClick={exportOverviewPdf}
               disabled={exporting || loading || !overview}
+            >
+              {exporting ? 'Preparing PDF…' : 'Export PDF'}
+            </button>
+          )}
+          {view === 'overview-v2' && (
+            <button
+              className="btn-small export-button"
+              onClick={exportOverviewV2Pdf}
+              disabled={exporting}
             >
               {exporting ? 'Preparing PDF…' : 'Export PDF'}
             </button>
@@ -650,6 +733,7 @@ export default function App() {
           project={project}
           tick={tick}
           adapters={adapters}
+          exportRef={overviewV2Ref}
         />
       ) : (
         <>

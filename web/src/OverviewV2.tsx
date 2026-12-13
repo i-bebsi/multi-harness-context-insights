@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type Ref } from 'react'
 import Donut, { DonutSegment } from './Donut'
 import SessionCard from './SessionCard'
 import { Session, fmtInt, fmtTokens, fmtCost2, fmtPct, fmtDuration, rangeQuery, rangeLabel } from './format'
@@ -73,7 +73,7 @@ type Adapter = {
 
 // Filter state lives in App.tsx; this view only fetches and renders.
 export default function OverviewV2({
-  range, from, to, harness, project, tick, adapters,
+  range, from, to, harness, project, tick, adapters, exportRef,
 }: {
   range: string
   from: string
@@ -82,6 +82,7 @@ export default function OverviewV2({
   project: string
   tick: number
   adapters: Adapter[]
+  exportRef: Ref<HTMLDivElement>
 }) {
   const [data, setData] = useState<OverviewV2Data | null>(null)
   const [loading, setLoading] = useState(true)
@@ -129,6 +130,7 @@ export default function OverviewV2({
       {error && <div className="error-banner">Could not load overview-v2: {error}</div>}
       {loading && !data && <div className="loading">Loading…</div>}
 
+      <div ref={exportRef}>
       {k && (
         <div className={"v2-body" + (refreshing ? " is-loading" : "")} aria-busy={refreshing}>
         <section className="v2-hero">
@@ -272,6 +274,7 @@ export default function OverviewV2({
           </ul>
         )}
       </section>
+      </div>
     </>
   )
 }

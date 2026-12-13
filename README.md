@@ -28,7 +28,9 @@ locks, or repairs them.
 - **Theme**: light/dark toggle in the header, persisted in the browser and
   initialised from the OS color-scheme preference.
 - **PDF export**: Overview export renders the current dashboard and filters to
-  a light A4-landscape PDF; filenames include the selected range and a timestamp.
+  a light A4-landscape PDF; filenames include the selected range and a
+  timestamp. Overview v2 export renders the whole dashboard scaled to fit a
+  **single** A4-landscape page.
 - **Overview v2 tab**: an alternative dashboard layout (`docs/mockdown-overvire-v2.md`)
   with a KPI row, daily tokens+cost chart, activity heatmap, Token/Timing Stats
   donuts and By Project / Harnesses / Tool Calls / Command Executions panels,

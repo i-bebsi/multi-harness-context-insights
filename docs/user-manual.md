@@ -307,6 +307,10 @@ Changes apply immediately. The session table pages 50 at a time.
   timestamp, for example
   `agent-context-insights-overview_7-days_20261212-183149.pdf`. Long dashboards
   paginate across multiple A4 landscape pages.
+- **Export PDF** (Overview v2) captures the whole Overview v2 dashboard —
+  KPIs, chart, heatmap, donuts, panels, recent sessions and Harness & Paths —
+  scaled to fit a **single** A4-landscape page
+  (`agent-context-insights-overview-v2_<range>_<timestamp>.pdf`).
 
 ### KPI cards
 
