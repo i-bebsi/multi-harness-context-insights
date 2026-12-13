@@ -292,6 +292,18 @@ wins (`cost_source: harness`); otherwise the calculated value is
 
 Changes apply immediately. The session table pages 50 at a time.
 
+### Theme and PDF export
+
+- Use the **Light/Dark** button in the header to switch themes. The choice is
+  stored in the browser and used on the next visit; the first visit follows the
+  OS color-scheme setting.
+- **Export PDF** (Overview only) renders the current overview, including the
+  active filters, to a print-friendly light PDF. The filename includes the
+  range (`today`, `7-days`, `30-days`, `all`, or `custom_FROM_TO`) and a local
+  timestamp, for example
+  `agent-context-insights-overview_7-days_20261212-183149.pdf`. Long dashboards
+  paginate across multiple A4 landscape pages.
+
 ### KPI cards
 
 - **Sessions**: total sessions and archived count (when present).

@@ -25,6 +25,10 @@ locks, or repairs them.
   by-harness/by-project breakdowns, top tools/commands, session cards, a
   paginated session table, adapter status, live SSE refresh and filters
   (time range, harness, project, search, sort).
+- **Theme**: light/dark toggle in the header, persisted in the browser and
+  initialised from the OS color-scheme preference.
+- **PDF export**: Overview export renders the current dashboard and filters to
+  a light A4-landscape PDF; filenames include the selected range and a timestamp.
 - **API**: `/api/health`, `/api/overview`, `/api/sessions`, `/api/adapters/status`,
   `/api/pricing`, `/api/events` (SSE), plus the embedded SPA.
 - **Quality gates**: synthetic fixtures for all three harnesses, `go test -race`,

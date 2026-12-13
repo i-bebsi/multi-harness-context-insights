@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 type Session = {
   id: string
@@ -119,6 +119,30 @@ const fmtPrice = (n: number) => {
 const fmtPct = (n: number) => `${((n || 0) * 100).toFixed(1)}%`
 const fmtDate = (ts: number) => new Date(ts * 1000).toLocaleString()
 const shortDate = (iso: string) => iso.slice(5)
+
+type Theme = 'light' | 'dark'
+
+const pad2 = (n: number) => String(n).padStart(2, '0')
+
+function rangePart(range: string, from: string, to: string): string {
+  if (range === 'custom') return from && to ? `custom_${from}_${to}` : 'custom'
+  if (range === '7d') return '7-days'
+  if (range === '30d') return '30-days'
+  return range
+}
+
+function rangeLabel(range: string, from: string, to: string): string {
+  if (range === 'today') return 'Today'
+  if (range === '7d') return 'Last 7 days'
+  if (range === '30d') return 'Last 30 days'
+  if (range === 'all') return 'All time'
+  if (range === 'custom' && from && to) return `Custom (${from} to ${to})`
+  return 'Custom'
+}
+
+function timestampStamp(d = new Date()): string {
+  return `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`
+}
 
 function relTime(ts: number) {
   const diff = Math.max(0, Date.now() / 1000 - ts)
@@ -332,6 +356,14 @@ export default function App() {
   const [pricingRetry, setPricingRetry] = useState(0)
   const [pricingMsg, setPricingMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
   const [pricingUploading, setPricingUploading] = useState(false)
+  const [theme, setTheme] = useState<Theme>(() => {
+    const saved = localStorage.getItem('aci-theme')
+    if (saved === 'light' || saved === 'dark') return saved
+    return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
+  })
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState('')
+  const overviewRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (range === 'custom') {
@@ -342,6 +374,11 @@ export default function App() {
       setTo(end.toISOString().slice(0, 10))
     }
   }, [range])
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    localStorage.setItem('aci-theme', theme)
+  }, [theme])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -470,11 +507,102 @@ export default function App() {
     setOffset(0)
   }
 
+  const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))
+
+  async function exportOverviewPdf() {
+    const element = overviewRef.current
+    if (!element || exporting) return
+    setExporting(true)
+    setExportError('')
+    const previousTheme = document.documentElement.dataset.theme
+    // Produce a print-friendly light PDF even when the dashboard is dark.
+    document.documentElement.dataset.theme = 'light'
+    // Give the browser one frame/paint to apply the light palette before
+    // snapshotting. A timeout keeps exports working in background tabs, where
+    // requestAnimationFrame may not fire.
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    try {
+      const [{ default: jsPDF }, { default: html2canvas }] = await Promise.all([
+        import('jspdf'),
+        import('html2canvas'),
+      ])
+      const canvas = await html2canvas(element, {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: '#ffffff',
+        logging: false,
+      })
+      const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true })
+      const margin = 12
+      const headerHeight = 24
+      const footerHeight = 10
+      const pageWidth = pdf.internal.pageSize.getWidth()
+      const pageHeight = pdf.internal.pageSize.getHeight()
+      const contentWidth = pageWidth - margin * 2
+      const contentHeight = pageHeight - margin * 2 - headerHeight - footerHeight
+      const imgWidth = contentWidth
+      const imgHeight = canvas.height * (imgWidth / canvas.width)
+      const pxPerMm = canvas.width / imgWidth
+      const filters: string[] = []
+      if (harness !== 'all') filters.push(`harness: ${harness}`)
+      if (project !== 'all') filters.push(`project: ${project}`)
+      if (q) filters.push(`query: ${q}`)
+
+      pdf.setFillColor(255, 255, 255)
+      pdf.rect(0, 0, pageWidth, pageHeight, 'F')
+      pdf.setTextColor(15, 23, 42)
+      pdf.setFontSize(18)
+      pdf.text('Agent Context Insights — Overview', margin, 16)
+      pdf.setFontSize(9)
+      pdf.setTextColor(71, 85, 105)
+      const filterText = filters.length ? ` · Filters: ${filters.join(' · ')}` : ''
+      pdf.text(
+        `Range: ${rangeLabel(range, from, to)}${filterText} · Generated: ${new Date().toLocaleString()}`,
+        margin,
+        21,
+      )
+
+      let offsetMm = 0
+      let remaining = imgHeight
+      let page = 0
+      while (remaining > 0) {
+        if (page > 0) pdf.addPage()
+        const sliceHeight = Math.min(contentHeight, remaining)
+        const sourceY = Math.floor(offsetMm * pxPerMm)
+        const sourceHeight = Math.max(1, Math.ceil(sliceHeight * pxPerMm))
+        const slice = document.createElement('canvas')
+        slice.width = canvas.width
+        slice.height = sourceHeight
+        const ctx = slice.getContext('2d')
+        if (!ctx) throw new Error('Could not read the rendered overview')
+        ctx.drawImage(canvas, 0, sourceY, canvas.width, sourceHeight, 0, 0, canvas.width, sourceHeight)
+        pdf.addImage(slice.toDataURL('image/jpeg', 0.95), 'JPEG', margin, headerHeight, imgWidth, sliceHeight)
+        pdf.setFontSize(8)
+        pdf.setTextColor(100, 116, 139)
+        pdf.text(`Page ${page + 1}`, pageWidth - margin - 20, pageHeight - 6)
+        page += 1
+        offsetMm += sliceHeight
+        remaining -= sliceHeight
+      }
+
+      pdf.save(
+        `agent-context-insights-overview_${rangePart(range, from, to)}_${timestampStamp()}.pdf`,
+      )
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : 'Could not create the PDF')
+    } finally {
+      document.documentElement.dataset.theme = previousTheme || theme
+      setExporting(false)
+    }
+  }
+
   const k = overview?.kpis
   const ts = overview?.token_stats
   const tokenTotal = ts
     ? ts.input_tokens + ts.output_tokens + ts.reasoning_tokens + ts.cache_read_tokens + ts.cache_write_tokens
     : 0
+  const byHarness = overview?.by_harness ?? []
+  const byProject = overview?.by_project ?? []
 
   return (
     <div className="app">
@@ -489,12 +617,30 @@ export default function App() {
             <button className={view === 'pricing' ? 'active' : ''} onClick={() => setView('pricing')}>Pricing</button>
           </div>
           <span className={`live-pill ${live ? 'on' : ''}`}>{live ? 'Live' : 'Polling'}</span>
+          {view === 'overview' && (
+            <button
+              className="btn-small export-button"
+              onClick={exportOverviewPdf}
+              disabled={exporting || loading || !overview}
+            >
+              {exporting ? 'Preparing PDF…' : 'Export PDF'}
+            </button>
+          )}
+          <button
+            className="theme-toggle"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          >
+            {theme === 'dark' ? '☀ Light' : '☾ Dark'}
+          </button>
           <button onClick={() => setTick((t) => t + 1)}>Refresh</button>
         </div>
       </header>
 
       {error && <div className="error-banner">Could not load data: {error}</div>}
       {pricingMsg && <div className={`pricing-msg ${pricingMsg.kind}`}>{pricingMsg.text}</div>}
+      {exportError && <div className="error-banner">PDF export failed: {exportError}</div>}
 
       {view !== 'pricing' && (
         <section className="filters">
@@ -576,7 +722,7 @@ export default function App() {
         <>
           {loading && !overview && <div className="loading">Loading…</div>}
           {k && (
-            <>
+            <div ref={overviewRef}>
           <section className="kpi-grid">
             <div className="kpi">
               <span className="kpi-label">Sessions</span>
@@ -674,7 +820,7 @@ export default function App() {
                 <h2>By harness</h2>
               </div>
               <ul className="split-list">
-                {overview.by_harness.map((h) => (
+                {byHarness.map((h) => (
                   <li key={h.harness}>
                     <span>{HARNESS_LABEL[h.harness] ?? h.harness}</span>
                     <span>
@@ -682,7 +828,7 @@ export default function App() {
                     </span>
                   </li>
                 ))}
-                {overview.by_harness.length === 0 && <li className="muted">No data.</li>}
+                {byHarness.length === 0 && <li className="muted">No data.</li>}
               </ul>
             </div>
             <div className="panel">
@@ -690,7 +836,7 @@ export default function App() {
                 <h2>By project</h2>
               </div>
               <ul className="split-list">
-                {overview.by_project.map((p) => (
+                {byProject.map((p) => (
                   <li key={p.project}>
                     <span>{p.project || '(no project)'}</span>
                     <span>
@@ -698,14 +844,14 @@ export default function App() {
                     </span>
                   </li>
                 ))}
-                {overview.by_project.length === 0 && <li className="muted">No data.</li>}
+                {byProject.length === 0 && <li className="muted">No data.</li>}
               </ul>
             </div>
           </section>
 
           <section className="grid two">
-            <List title="Top tools" rows={overview.top_tools} />
-            <List title="Top commands" rows={overview.top_commands} />
+            <List title="Top tools" rows={overview.top_tools ?? []} />
+            <List title="Top commands" rows={overview.top_commands ?? []} />
           </section>
 
           <section className="panel">
@@ -870,7 +1016,7 @@ export default function App() {
               costs take precedence. Harness databases are opened read-only and are never modified.
             </p>
           </footer>
-            </>
+            </div>
           )}
         </>
       )}
