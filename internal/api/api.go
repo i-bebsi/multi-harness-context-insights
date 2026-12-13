@@ -45,6 +45,7 @@ func NewAPI(d *db.DB, reg *adapters.Registry, hub *watcher.Hub, p *pricing.Prici
 	mux.HandleFunc("/api/adapters/status", s.handleAdapterStatus)
 	mux.HandleFunc("/api/pricing", s.handlePricingRequest)
 	mux.HandleFunc("/api/pricing.csv", s.handlePricingCSV)
+	mux.HandleFunc("/api/litellm/status", s.handleLiteLLMStatus)
 	mux.HandleFunc("/api/events", s.handleEvents)
 	mux.Handle("/", staticHandler())
 	return mux

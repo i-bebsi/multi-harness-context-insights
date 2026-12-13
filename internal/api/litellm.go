@@ -35,6 +35,34 @@ func litellmDate(sec float64, endOfDay bool) string {
 	return s + " 00:00:00"
 }
 
+// handleLiteLLMStatus is a CORS-free relay to the LiteLLM spend/key endpoints.
+// The browser sends the stored key as an Authorization Bearer header; it is
+// never persisted server-side.
+func (s *Server) handleLiteLLMStatus(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", http.MethodGet)
+		writeErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	key := strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
+	if key == "" {
+		writeJSON(w, http.StatusOK, litellmStatus{Configured: false})
+		return
+	}
+	f, err := parseFilter(r, float64(time.Now().Unix()))
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	spend, spendErr := litellmSpend(r.Context(), key, f.from, f.to)
+	alias, _ := litellmKeyAlias(r.Context(), key)
+	out := litellmStatus{Configured: true, Spend: spend, Alias: alias}
+	if spendErr != nil {
+		out.Error = spendErr.Error()
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
 // litellmSpend sums the spend field across every page of /spend/logs/v2 in the
 // window [from,to] (unix seconds) for the given key.
 func litellmSpend(ctx context.Context, key string, from, to float64) (float64, error) {

@@ -44,7 +44,6 @@ func fakeLiteLLM(t *testing.T, spendPages [][]struct {
 }
 
 func TestLitellmDate(t *testing.T) {
-	// 1702497600 = 2023-12-13T20:00:00Z
 	cases := []struct {
 		sec      float64
 		endOfDay bool
@@ -135,5 +134,51 @@ func TestLitellmKeyAlias(t *testing.T) {
 				t.Errorf("alias=%q want %q", got, c.want)
 			}
 		})
+	}
+}
+
+func TestHandleLiteLLMStatusNoKey(t *testing.T) {
+	s := &Server{}
+	req := httptest.NewRequest(http.MethodGet, "/api/litellm/status?range=7d", nil)
+	rec := httptest.NewRecorder()
+	s.handleLiteLLMStatus(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status=%d want 200", rec.Code)
+	}
+	var out litellmStatus
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if out.Configured {
+		t.Errorf("configured=true want false when no key")
+	}
+}
+
+func TestHandleLiteLLMStatusKeySet(t *testing.T) {
+	fakeLiteLLM(t, [][]struct {
+		Spend float64 `json:"spend"`
+	}{
+		{{0.5}},
+	}, `{"key":"k","info":{"key_name":"user-k","key_alias":"my-alias"}}`)
+	s := &Server{}
+	req := httptest.NewRequest(http.MethodGet, "/api/litellm/status?range=7d", nil)
+	req.Header.Set("Authorization", "Bearer sk-test")
+	rec := httptest.NewRecorder()
+	s.handleLiteLLMStatus(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status=%d want 200", rec.Code)
+	}
+	var out litellmStatus
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if !out.Configured {
+		t.Fatal("configured=false want true")
+	}
+	if out.Spend != 0.5 {
+		t.Errorf("spend=%v want 0.5", out.Spend)
+	}
+	if out.Alias != "my-alias" {
+		t.Errorf("alias=%q want my-alias", out.Alias)
 	}
 }
