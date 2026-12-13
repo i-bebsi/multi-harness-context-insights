@@ -29,6 +29,10 @@ locks, or repairs them.
   initialised from the OS color-scheme preference.
 - **PDF export**: Overview export renders the current dashboard and filters to
   a light A4-landscape PDF; filenames include the selected range and a timestamp.
+- **Overview v2 tab**: an alternative dashboard layout (`docs/mockdown-overvire-v2.md`)
+  with a KPI row, daily tokens+cost chart, activity heatmap, Token/Timing Stats
+  donuts and By Project / Harnesses / Tool Calls / Command Executions panels,
+  backed by `GET /api/overview-v2`.
 - **API**: `/api/health`, `/api/overview`, `/api/sessions`, `/api/adapters/status`,
   `/api/pricing`, `/api/events` (SSE), plus the embedded SPA.
 - **Quality gates**: synthetic fixtures for all three harnesses, `go test -race`,
@@ -210,6 +214,9 @@ Environment overrides: `AGENT_CONTEXT_INSIGHTS_CONFIG`,
 - `GET /api/overview?range=today|7d|30d|all|custom&from=&to=&harness=&project=`
   — KPIs, token stats, daily series, heatmap, breakdowns, top tools/commands,
   recent sessions.
+- `GET /api/overview-v2?range=...` — same query parameters as `/api/overview`;
+  KPIs, token stats, timing stats, daily series, heatmap, by-harness/by-project
+  and top tools/commands for the Overview v2 tab.
 - `GET /api/sessions?range=...&harness=&project=&q=&sort=&limit=&offset=` —
   paginated sessions (`items`, `total`).
 - `GET /api/adapters/status` — per-harness paths, found state, last sync,

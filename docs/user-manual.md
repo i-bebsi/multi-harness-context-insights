@@ -333,6 +333,27 @@ Changes apply immediately. The session table pages 50 at a time.
 - **Activity heatmap**: 365 days, intensity by sessions per day; hover for
   sessions and tokens.
 
+### Overview v2
+
+The **Overview v2** tab is an alternative dashboard layout with its own toolbar
+(range chips, harness select and a ⚙ **Harness & Paths** button that lists the
+read-only source paths per harness). The global filter bar is hidden on this tab.
+
+- **KPI row**: Sessions, Tokens Used, Est. Cost ("N of M priced"), Cache Hit,
+  Tool Calls and Active Time.
+- **Chart & Activity**: daily tokens and estimated cost bars, plus the 365-day
+  activity heatmap.
+- **Token Stats donut** uses the real token taxonomy collected from the
+  harnesses — Input (system·user·context), Output (answers), Reasoning, Cache
+  read and Cache write — not estimated message-level attribution.
+- **Timing Stats donut** has two real segments: *Tool runs* (summed
+  `tool_result` durations, guarded against invalid values) and *Model & other*
+  (session lifetime minus tool runs — this includes model time plus any gaps
+  the harnesses do not report separately, such as reasoning latency or TTFT).
+  If no lifetime data exists it shows "n/a".
+- **Panels**: By Project, Harnesses, Tool Calls and Command Executions ranked
+  lists.
+
 ### Sessions
 
 - **Recent sessions** cards show title/harness badge/project, last update,
