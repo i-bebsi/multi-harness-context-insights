@@ -95,7 +95,6 @@ export default function OverviewV2({
   const [data, setData] = useState<OverviewV2Data | null>(null)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
-  const [error, setError] = useState('')
   const [ll, setLl] = useState<AIGatewayStatus | null>(null)
   const [keyVer, setKeyVer] = useState(0)
   const [showKeyInput, setShowKeyInput] = useState(false)
@@ -123,10 +122,10 @@ export default function OverviewV2({
       })
       .then((d) => {
         setData(d)
-        setError('')
       })
-      .catch((err: Error) => {
-        if (err.name !== 'AbortError') setError(err.message)
+      .catch(() => {
+        // Fetch failures surface through App's shared "Could not load data"
+        // banner; Overview V2 stays silent to avoid duplicate error text.
       })
       .finally(() => {
         if (!controller.signal.aborted) {
@@ -181,7 +180,6 @@ export default function OverviewV2({
   return (
     <>
       {refreshing && <div className="v2-loading-pill">Updating…</div>}
-      {error && <div className="error-banner">Could not load overview-v2: {error}</div>}
       {loading && !data && <div className="loading">Loading…</div>}
 
       {showKeyInput && (
