@@ -334,6 +334,54 @@ func TestAPIPricingCSVUpload(t *testing.T) {
 	}
 }
 
+func TestAPIPricingDisplayTable(t *testing.T) {
+	d := testutil.OpenDB(t)
+	seedAPIData(t, d)
+	cfg := testutil.ConfigWith(filepath.Join(t.TempDir(), "missing.db"), filepath.Join(t.TempDir(), "missing.db"), filepath.Join(t.TempDir(), "missing"))
+	reg := adapters.NewRegistry(cfg, pricing.DefaultPricing(), d)
+	h := apiNew(t, d, reg)
+
+	_, body := do(t, h, "/api/pricing")
+	tableRows := body["table"].([]any)
+
+	csvRows, err := pricing.DefaultCSVRows()
+	if err != nil {
+		t.Fatalf("default csv rows: %v", err)
+	}
+	// Seeded sessions use oc-model and test-model; neither is in the default
+	// CSV table, so both are appended after the default rows in usage order.
+	if len(tableRows) != len(csvRows)+2 {
+		t.Fatalf("table rows = %d, want %d (default CSV + 2 used)", len(tableRows), len(csvRows)+2)
+	}
+	for i, cr := range csvRows {
+		row := tableRows[i].(map[string]any)
+		if row["model"].(string) != cr.Model {
+			t.Errorf("table row %d = %q, want default CSV order %q", i, row["model"], cr.Model)
+		}
+		if row["input_per_mtok"].(float64) != cr.Price.Input {
+			t.Errorf("model %q input = %v, want %v", cr.Model, row["input_per_mtok"], cr.Price.Input)
+		}
+	}
+	extras := map[string]map[string]any{}
+	for _, it := range tableRows[len(csvRows):] {
+		m := it.(map[string]any)
+		extras[m["model"].(string)] = m
+	}
+	oc, ok := extras["oc-model"]
+	if !ok {
+		t.Fatalf("oc-model missing from table extras: %v", extras)
+	}
+	if oc["priced"].(bool) {
+		t.Error("oc-model should be on the default fallback before any upload")
+	}
+	if oc["sessions"].(float64) != 1 {
+		t.Errorf("oc-model sessions = %v, want 1", oc["sessions"])
+	}
+	if _, ok := extras["test-model"]; !ok {
+		t.Error("test-model missing from table extras")
+	}
+}
+
 func TestAPIPricingCSVInvalid(t *testing.T) {
 	d := testutil.OpenDB(t)
 	cfg := testutil.ConfigWith(filepath.Join(t.TempDir(), "missing.db"), filepath.Join(t.TempDir(), "missing.db"), filepath.Join(t.TempDir(), "missing"))

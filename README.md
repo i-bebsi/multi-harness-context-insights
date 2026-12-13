@@ -184,6 +184,10 @@ Missing harnesses are reported as `offline`/`not installed`, not as errors.
 }
 ```
 
+The built-in default table ships from `docs/pricing - pricing.csv` (GLM and
+DeepSeek rates) plus representative Claude/OpenAI/Qwen list prices and zero
+rates for known free models; `pricing.json` entries override these defaults.
+
 Reasoning tokens are billed as output. Harness-provided costs take precedence;
 otherwise the local table produces an `estimated` cost. Unknown models fall
 back to `default`.

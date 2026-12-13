@@ -3,6 +3,7 @@
 package pricing
 
 import (
+	_ "embed"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -28,23 +29,55 @@ type Pricing struct {
 	mu sync.RWMutex
 }
 
-// DefaultPricing returns a conservative built-in table so the app works before
-// the user edits pricing.json. Free/open models are zero; commercial models
-// use representative published list prices (USD per MTok).
+// defaultPricingCSV is an exact copy of docs/pricing - pricing.csv, embedded so
+// the binary ships the default pricing table. TestDefaultPricingMatchesDocsCSV
+// fails when the copy drifts from the docs file.
+//
+//go:embed default_pricing.csv
+var defaultPricingCSV string
+
+// defaultExtras are representative published list prices (USD per MTok) kept
+// for the other harnesses, plus known-free models that must never be billed
+// through the fallback.
+var defaultExtras = map[string]ModelPrice{
+	"claude-sonnet-4-5":           {Input: 3, Output: 15, CacheRead: 0.3, CacheWrite: 3.75},
+	"claude-opus-4-5":             {Input: 5, Output: 25, CacheRead: 0.5, CacheWrite: 6.25},
+	"claude-haiku-4-5":            {Input: 1, Output: 5, CacheRead: 0.1, CacheWrite: 1.25},
+	"gpt-4o":                      {Input: 2.5, Output: 10, CacheRead: 1.25, CacheWrite: 2.5},
+	"gpt-4o-mini":                 {Input: 0.15, Output: 0.6, CacheRead: 0.0375, CacheWrite: 0.075},
+	"qwen3-coder":                 {Input: 0.4, Output: 1.6, CacheRead: 0.08, CacheWrite: 0.4},
+	"deepseek-v4.1-flash-free":    {Input: 0, Output: 0, CacheRead: 0, CacheWrite: 0},
+	"upstage/solar-mini-4-5:free": {Input: 0, Output: 0, CacheRead: 0, CacheWrite: 0},
+}
+
+// DefaultCSVRows returns the embedded default pricing table
+// (docs/pricing - pricing.csv) in file order.
+func DefaultCSVRows() ([]CSVRow, error) {
+	return ParseCSV(strings.NewReader(defaultPricingCSV))
+}
+
+// DefaultPricing returns the built-in table used before the user edits
+// pricing.json: the embedded docs/pricing - pricing.csv table plus the extra
+// representative and free rates above.
 func DefaultPricing() *Pricing {
+	rows, err := DefaultCSVRows()
+	if err != nil {
+		// The embedded table is compiled in and guarded by tests, so this can
+		// only happen if the embedded file is corrupted.
+		panic("pricing: embedded default_pricing.csv: " + err.Error())
+	}
+	models := make(map[string]ModelPrice, len(rows)+len(defaultExtras))
+	for _, r := range rows {
+		models[r.Model] = r.Price
+	}
+	for k, v := range defaultExtras {
+		if _, exists := models[k]; !exists {
+			models[k] = v
+		}
+	}
 	return &Pricing{
 		Default: ModelPrice{Input: 1, Output: 3, CacheRead: 0.1, CacheWrite: 1.25},
-		Models: map[string]ModelPrice{
-			"upstage/solar-mini-4-5:free": {Input: 0, Output: 0, CacheRead: 0, CacheWrite: 0},
-			"deepseek-v4.1-flash-free":    {Input: 0, Output: 0, CacheRead: 0, CacheWrite: 0},
-			"claude-sonnet-4-5":           {Input: 3, Output: 15, CacheRead: 0.3, CacheWrite: 3.75},
-			"claude-opus-4-5":             {Input: 5, Output: 25, CacheRead: 0.5, CacheWrite: 6.25},
-			"claude-haiku-4-5":            {Input: 1, Output: 5, CacheRead: 0.1, CacheWrite: 1.25},
-			"gpt-4o":                      {Input: 2.5, Output: 10, CacheRead: 1.25, CacheWrite: 2.5},
-			"gpt-4o-mini":                 {Input: 0.15, Output: 0.6, CacheRead: 0.0375, CacheWrite: 0.075},
-			"deepseek-chat":               {Input: 0.27, Output: 1.15, CacheRead: 0.07, CacheWrite: 0.27},
-			"qwen3-coder":                 {Input: 0.4, Output: 1.6, CacheRead: 0.08, CacheWrite: 0.4},
-		},
+		Models:  models,
 	}
 }
 

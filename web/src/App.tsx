@@ -87,10 +87,23 @@ type Price = {
 
 type PriceRow = Price & { model: string }
 
+type PricingTableRow = {
+  model: string
+  input_per_mtok: number
+  output_per_mtok: number
+  cache_read_per_mtok: number
+  cache_write_per_mtok: number
+  sessions: number
+  tokens: number
+  priced: boolean
+  source: string
+}
+
 type PricingTable = {
   default: PriceRow
   models: PriceRow[]
   used: UsedModel[]
+  table: PricingTableRow[]
 }
 
 type UsedModel = {
@@ -212,14 +225,12 @@ function PricingView({ table, loading, error, onRetry, uploading, onUploadFile }
   }
   if (loading || !table) return <div className="loading">Loading pricing…</div>
 
-  const rows: PriceRow[] = [{ ...table.default, model: 'default (unknown model)' }, ...table.models]
-
   return (
     <>
       <section className="panel pricing-panel">
         <div className="panel-head">
           <h2>Pricing</h2>
-          <span className="muted">USD per 1,000,000 tokens</span>
+          <span className="muted">USD per 1,000,000 tokens · default table + 5 most used</span>
         </div>
         <div className="pricing-actions">
           <a className="btn-small" href="api/pricing.csv" download>Download CSV</a>
@@ -243,6 +254,7 @@ function PricingView({ table, loading, error, onRetry, uploading, onUploadFile }
             <thead>
               <tr>
                 <th>Model</th>
+                <th className="num">Sessions</th>
                 <th className="num">Input</th>
                 <th className="num">Output</th>
                 <th className="num">Cache read</th>
@@ -250,12 +262,13 @@ function PricingView({ table, loading, error, onRetry, uploading, onUploadFile }
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
-                <tr key={r.model} className={r.model.startsWith('default') ? 'fallback' : ''}>
+              {table.table.map((r) => (
+                <tr key={r.model} className={r.priced ? '' : 'fallback'}>
                   <td>
                     <code>{r.model}</code>
-                    {r.model.startsWith('default') && <span className="tiny"> fallback</span>}
+                    {!r.priced && <span className="tiny"> default fallback</span>}
                   </td>
+                  <td className="num">{r.sessions > 0 ? fmtInt(r.sessions) : '—'}</td>
                   <td className="num">{fmtPrice(r.input_per_mtok)}</td>
                   <td className="num">{fmtPrice(r.output_per_mtok)}</td>
                   <td className="num">{fmtPrice(r.cache_read_per_mtok)}</td>
@@ -266,37 +279,13 @@ function PricingView({ table, loading, error, onRetry, uploading, onUploadFile }
           </table>
         </div>
         <p className="muted small pricing-hint">
-          The CSV includes every model used in sessions, even those currently on the default fallback (uploaded rows become explicit entries). Upload merges rows: it adds or updates models and leaves unlisted models unchanged. Estimated sessions are recalculated with the new rates; harness-provided costs are kept.
+          The table shows the default pricing from <code>docs/pricing - pricing.csv</code> merged
+          with the five most-used session models (matched by name; default-table rates win).
+          Download CSV still exports the full effective table, including every model used in
+          sessions. Upload merges rows: it adds or updates models and leaves unlisted models
+          unchanged. Estimated sessions are recalculated with the new rates; harness-provided
+          costs are kept.
         </p>
-      </section>
-
-      <section className="panel">
-        <div className="panel-head">
-          <h2>Models used</h2>
-          <span className="muted">{table.used.length} model(s) in sessions</span>
-        </div>
-        {table.used.length === 0 ? (
-          <p className="muted">No sessions yet.</p>
-        ) : (
-          <div className="table-wrap">
-            <table className="pricing-table">
-              <thead>
-                <tr><th>Model</th><th className="num">Sessions</th><th className="num">Tokens</th><th className="num">Stored cost</th><th>Price source</th></tr>
-              </thead>
-              <tbody>
-                {table.used.map((u) => (
-                  <tr key={u.model}>
-                    <td><code>{u.model}</code></td>
-                    <td className="num">{fmtInt(u.sessions)}</td>
-                    <td className="num">{fmtInt(u.tokens)}</td>
-                    <td className="num">{fmtCost(u.cost_usd)}</td>
-                    <td>{u.priced ? <span className="tiny ok-text">pricing</span> : <span className="tiny">default fallback</span>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
       </section>
 
       <section className="grid two">
@@ -337,7 +326,7 @@ export default function App() {
   const [sessions, setSessions] = useState<Session[]>([])
   const [total, setTotal] = useState(0)
   const [adapters, setAdapters] = useState<Adapter[]>([])
-  const [range, setRange] = useState('7d')
+  const [range, setRange] = useState('today')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [harness, setHarness] = useState('all')

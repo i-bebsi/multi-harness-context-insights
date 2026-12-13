@@ -266,14 +266,18 @@ model id, model name without provider, or suffix.
       "cache_write_per_mtok": 3.75
     },
     "deepseek-chat": {
-      "input_per_mtok": 0.27,
-      "output_per_mtok": 1.15,
-      "cache_read_per_mtok": 0.07,
-      "cache_write_per_mtok": 0.27
+      "input_per_mtok": 0.3,
+      "output_per_mtok": 0.8,
+      "cache_read_per_mtok": 0.03,
+      "cache_write_per_mtok": 0
     }
   }
 }
 ```
+
+The built-in defaults come from `docs/pricing - pricing.csv` (GLM/DeepSeek
+rates) plus representative Claude/OpenAI/Qwen list prices; `pricing.json`
+entries override them.
 
 Reasoning tokens are billed as output. If a harness supplies a cost, that value
 wins (`cost_source: harness`); otherwise the calculated value is

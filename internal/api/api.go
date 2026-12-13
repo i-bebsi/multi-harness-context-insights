@@ -78,10 +78,25 @@ type usedModel struct {
 	Source   string  `json:"source"` // pricing | default
 }
 
+// pricingTableRow is one row of the pricing display table: the default pricing
+// (docs/pricing - pricing.csv) merged with the most-used session models.
+type pricingTableRow struct {
+	Model      string  `json:"model"`
+	Input      float64 `json:"input_per_mtok"`
+	Output     float64 `json:"output_per_mtok"`
+	CacheRead  float64 `json:"cache_read_per_mtok"`
+	CacheWrite float64 `json:"cache_write_per_mtok"`
+	Sessions   int     `json:"sessions"`
+	Tokens     int64   `json:"tokens"`
+	Priced     bool    `json:"priced"`
+	Source     string  `json:"source"` // pricing | default
+}
+
 type pricingView struct {
-	Default priceRow    `json:"default"`
-	Models  []priceRow  `json:"models"`
-	Used    []usedModel `json:"used"`
+	Default priceRow          `json:"default"`
+	Models  []priceRow        `json:"models"`
+	Used    []usedModel       `json:"used"`
+	Table   []pricingTableRow `json:"table"`
 }
 
 func (s *Server) handlePricingRequest(w http.ResponseWriter, r *http.Request) {
@@ -105,6 +120,11 @@ func (s *Server) handlePricing(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defaultPrice, models := s.pricing.Snapshot()
+	table, err := s.pricingDisplayTable(used, models)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "build pricing table: "+err.Error())
+		return
+	}
 	rows := make([]priceRow, 0, len(models))
 	for name, p := range models {
 		rows = append(rows, priceRow{
@@ -126,7 +146,70 @@ func (s *Server) handlePricing(w http.ResponseWriter, r *http.Request) {
 		},
 		Models: rows,
 		Used:   used,
+		Table:  table,
 	})
+}
+
+// pricingDisplayTable builds the table shown on the Pricing tab: the default
+// pricing table (docs/pricing - pricing.csv, in file order) merged with the
+// five most-used session models. Used models already listed in the default
+// table are annotated with their usage instead of being duplicated; rates
+// always come from the effective table so uploads and pricing.json edits are
+// reflected.
+func (s *Server) pricingDisplayTable(used []usedModel, models map[string]pricing.ModelPrice) ([]pricingTableRow, error) {
+	csvRows, err := pricing.DefaultCSVRows()
+	if err != nil {
+		return nil, err
+	}
+	usage := make(map[string]usedModel, len(used))
+	for _, u := range used {
+		usage[u.Model] = u
+	}
+	rows := make([]pricingTableRow, 0, len(csvRows)+5)
+	listed := make(map[string]bool, len(csvRows)+5)
+	for _, cr := range csvRows {
+		row := pricingTableRow{
+			Model:      cr.Model,
+			Input:      cr.Price.Input,
+			Output:     cr.Price.Output,
+			CacheRead:  cr.Price.CacheRead,
+			CacheWrite: cr.Price.CacheWrite,
+			Priced:     true,
+			Source:     "pricing",
+		}
+		if p, ok := models[cr.Model]; ok {
+			row.Input, row.Output, row.CacheRead, row.CacheWrite = p.Input, p.Output, p.CacheRead, p.CacheWrite
+		}
+		if u, ok := usage[cr.Model]; ok {
+			row.Sessions, row.Tokens = u.Sessions, u.Tokens
+		}
+		rows = append(rows, row)
+		listed[cr.Model] = true
+	}
+	limit := 5
+	if len(used) < limit {
+		limit = len(used)
+	}
+	for _, u := range used[:limit] {
+		if listed[u.Model] {
+			continue
+		}
+		row := pricingTableRow{
+			Model:    u.Model,
+			Sessions: u.Sessions,
+			Tokens:   u.Tokens,
+			Priced:   u.Priced,
+			Source:   u.Source,
+		}
+		p, ok := models[u.Model]
+		if !ok {
+			p, _ = s.pricing.Lookup(u.Model)
+		}
+		row.Input, row.Output, row.CacheRead, row.CacheWrite = p.Input, p.Output, p.CacheRead, p.CacheWrite
+		rows = append(rows, row)
+		listed[u.Model] = true
+	}
+	return rows, nil
 }
 
 func (s *Server) usedModels() ([]usedModel, error) {

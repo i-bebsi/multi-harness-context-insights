@@ -1,6 +1,7 @@
 package pricing
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -86,5 +87,43 @@ func TestLoadMissingUsesDefaults(t *testing.T) {
 	}
 	if p.Default.Input != 1 {
 		t.Fatalf("default input = %v, want 1", p.Default.Input)
+	}
+}
+
+// TestDefaultPricingMatchesDocsCSV keeps the default pricing table in sync with
+// docs/pricing - pricing.csv, which is the source of truth: the embedded copy
+// must match the docs file row-for-row, and every docs row must exist in
+// DefaultPricing with exactly the CSV rates.
+func TestDefaultPricingMatchesDocsCSV(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "docs", "pricing - pricing.csv"))
+	if err != nil {
+		t.Fatalf("read docs csv: %v", err)
+	}
+	docsRows, err := ParseCSV(bytes.NewReader(raw))
+	if err != nil {
+		t.Fatalf("parse docs csv: %v", err)
+	}
+	embeddedRows, err := DefaultCSVRows()
+	if err != nil {
+		t.Fatalf("parse embedded csv: %v", err)
+	}
+	if len(docsRows) != len(embeddedRows) {
+		t.Fatalf("docs csv has %d rows, embedded copy has %d — copy docs/pricing - pricing.csv into internal/pricing/default_pricing.csv", len(docsRows), len(embeddedRows))
+	}
+	for i := range docsRows {
+		if docsRows[i].Model != embeddedRows[i].Model || docsRows[i].Price != embeddedRows[i].Price {
+			t.Errorf("row %d: docs %q %+v, embedded %q %+v", i, docsRows[i].Model, docsRows[i].Price, embeddedRows[i].Model, embeddedRows[i].Price)
+		}
+	}
+	p := DefaultPricing()
+	for _, r := range docsRows {
+		got, ok := p.Models[r.Model]
+		if !ok {
+			t.Errorf("docs csv model %q missing from DefaultPricing", r.Model)
+			continue
+		}
+		if got != r.Price {
+			t.Errorf("docs csv model %q has rates %+v, DefaultPricing has %+v", r.Model, r.Price, got)
+		}
 	}
 }
