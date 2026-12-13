@@ -193,7 +193,7 @@ select {
 
 .filters {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 0.6rem;
   align-items: end;
   background: var(--panel);
@@ -201,6 +201,15 @@ select {
   border-radius: 14px;
   padding: 0.8rem;
 }
+
+.filter-actions {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+  margin-left: auto;
+  flex: none;
+}
+.filter-actions .btn-small { white-space: nowrap; }
 
 .range-group {
   display: flex;

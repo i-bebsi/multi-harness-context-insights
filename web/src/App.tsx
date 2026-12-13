@@ -377,6 +377,15 @@ export default function App() {
 
   const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))
 
+  const resetFilters = () => {
+    setRange('today')
+    setFrom('')
+    setTo('')
+    setHarness('all')
+    setProject('all')
+    setQ('')
+  }
+
   // Export the Overview dashboard as a single A4-landscape page: it is
   // captured once and scaled (contain, centered) to fit one page.
   async function exportOverviewPdf() {
@@ -461,8 +470,8 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <div>
-          <h1>Agent Context Insights</h1>
-          <p>Local, read-only visibility across Hermes, OpenCode and Claude Code.</p>
+          <h1>Harness Insights</h1>
+          <p>Local, read-only visibility across harnesses</p>
         </div>
         <div className="topbar-right">
           <div className="view-switch" role="group" aria-label="View">
@@ -487,7 +496,6 @@ export default function App() {
           >
             {theme === 'dark' ? '☀ Light' : '☾ Dark'}
           </button>
-          <button onClick={() => setTick((t) => t + 1)}>Refresh</button>
         </div>
       </header>
 
@@ -550,6 +558,10 @@ export default function App() {
             onChange={(e) => change(setQ, e.target.value)}
           />
         </label>
+        <div className="filter-actions">
+          <button className="btn-small" onClick={resetFilters}>Reset</button>
+          <button className="btn-small" onClick={() => setTick((t) => t + 1)}>Refresh</button>
+        </div>
       </section>
       )}
 
