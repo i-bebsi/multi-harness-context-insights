@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Donut, { DonutSegment } from './Donut'
 import SessionCard from './SessionCard'
 import { Session, fmtInt, fmtTokens, fmtCost2, fmtPct, fmtDuration, rangeQuery, rangeLabel } from './format'
@@ -85,10 +85,17 @@ export default function OverviewV2({
 }) {
   const [data, setData] = useState<OverviewV2Data | null>(null)
   const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
+    // Only filter changes (not live SSE ticks) surface the loading indicator.
+    const filterKey = `${range}|${from}|${to}|${harness}|${project}`
+    if (prevFilterKey.current !== filterKey) {
+      prevFilterKey.current = filterKey
+      setRefreshing(true)
+    }
     setLoading(true)
     const qs = rangeQuery(range, from, to, harness, project).toString()
     fetch('api/overview-v2?' + qs, { signal: controller.signal })
@@ -104,21 +111,26 @@ export default function OverviewV2({
         if (err.name !== 'AbortError') setError(err.message)
       })
       .finally(() => {
-        if (!controller.signal.aborted) setLoading(false)
+        if (!controller.signal.aborted) {
+          setLoading(false)
+          setRefreshing(false)
+        }
       })
     return () => controller.abort()
   }, [range, from, to, harness, project, tick])
 
   const k = data?.kpis
   const harnessUsage = new Map((data?.by_harness ?? []).map((h) => [h.harness ?? '', h]))
+  const prevFilterKey = useRef(`${range}|${from}|${to}|${harness}|${project}`)
 
   return (
     <>
+      {refreshing && <div className="v2-loading-pill">Updating…</div>}
       {error && <div className="error-banner">Could not load overview-v2: {error}</div>}
       {loading && !data && <div className="loading">Loading…</div>}
 
       {k && (
-        <>
+        <div className={"v2-body" + (refreshing ? " is-loading" : "")} aria-busy={refreshing}>
         <section className="v2-hero">
           <div className="v2-kpis">
             <Kpi label="Sessions" value={fmtInt(k.sessions)} sub={`incl. ${fmtInt(k.archived_sessions)} archived`} />
@@ -226,10 +238,10 @@ export default function OverviewV2({
             )}
           </section>
         </section>
-        </>
-      )}
+        </div>
+        )}
 
-      <section className="panel v2-paths" id="v2-paths">
+        <section className="panel v2-paths" id="v2-paths">
         <div className="panel-head">
           <h2>Harness &amp; Paths</h2>
           <span className="muted">read-only sources · usage in range</span>
@@ -327,12 +339,12 @@ function ActivityHeatmap({ days }: { days: HeatCell[] }) {
         <span>Fri</span>
       </div>
       <div className="hm-body">
-        <div className="hm-months" style={{ gridTemplateColumns: `repeat(${weeks}, 10px)` }}>
+        <div className="hm-months" style={{ gridTemplateColumns: `repeat(${weeks}, 12px)` }}>
           {months.map((m) => (
             <span key={`${m.text}-${m.col}`} style={{ gridColumn: m.col }}>{m.text}</span>
           ))}
         </div>
-        <div className="hm-grid" style={{ gridTemplateColumns: `repeat(${weeks}, 10px)` }}>
+        <div className="hm-grid" style={{ gridTemplateColumns: `repeat(${weeks}, 12px)` }}>
           {Array.from({ length: offset }).map((_, i) => (
             <span key={`pad-${i}`} className="hm-cell empty" />
           ))}

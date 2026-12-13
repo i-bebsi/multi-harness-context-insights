@@ -365,6 +365,11 @@ project names are truncated with an ellipsis instead of stretching a card.
   harness badge, project, title, last-message preview, turns/steps, tokens,
   cost, tool/command counts and model.
 
+Switching any filter (range chips, dates, harness, project) shows an
+"Updating…" pill and dims the Overview v2 content until the fresh data
+arrives; background live-refreshes from SSE do not trigger it. The Activity
+heatmap stretches to fill its card height.
+
 Schema version 2: on the first start after upgrading, existing ingest cursors
 are dropped once and every source is re-parsed (idempotent) so past skill
 invocations are backfilled into the new events.
