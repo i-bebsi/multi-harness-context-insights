@@ -99,6 +99,7 @@ export default function OverviewV2({
   const [ll, setLl] = useState<AIGatewayStatus | null>(null)
   const [keyVer, setKeyVer] = useState(0)
   const [showKeyInput, setShowKeyInput] = useState(false)
+  const [showAgwError, setShowAgwError] = useState(false)
   const [keyInput, setKeyInput] = useState('')
 
   const budgetPct = ll && ll.configured && ll.max_budget > 0 ? ll.spend / ll.max_budget : null
@@ -212,6 +213,18 @@ export default function OverviewV2({
         </div>
       )}
 
+      {showAgwError && ll?.error && (
+        <div className="modal-overlay" onClick={() => setShowAgwError(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h3>AIGateway response error</h3>
+            <p className="muted small" style={{ overflowWrap: 'anywhere' }}>{ll.error}</p>
+            <div className="modal-actions">
+              <button className="btn-small" onClick={() => setShowAgwError(false)}>Close</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div ref={exportRef}>
       {k && (
         <div className={"v2-body" + (refreshing ? " is-loading" : "")} aria-busy={refreshing}>
@@ -226,13 +239,24 @@ export default function OverviewV2({
             />
             <Kpi
               label="Actual Cost"
-              value={!ll ? '—' : ll.configured ? (ll.max_budget > 0 ? (
+              value={!ll ? '—' : ll.error ? '-' : ll.configured ? (ll.max_budget > 0 ? (
                 <>{fmtCost2(ll.spend)}<span className="kpi-budget">/{fmtPrice(ll.max_budget)}</span></>
               ) : fmtCost2(ll.spend)) : 'not configured'}
-              valueClass={ll && !ll.configured ? 'kpi-sm' : undefined}
-              sub={!ll ? 'AIGateway' : ll.error ? 'AIGateway: ' + ll.error : ll.configured ? (ll.max_budget > 0 ? `${fmtPct(ll.spend / ll.max_budget)} of budget` : 'AIGateway · key total') : 'set key via Alias Key'}
+              valueClass={ll && !ll.error && !ll.configured ? 'kpi-sm' : undefined}
+              sub={!ll ? 'AIGateway' : ll.error ? '' : ll.configured ? (ll.max_budget > 0 ? `${fmtPct(ll.spend / ll.max_budget)} of budget` : 'AIGateway · key total') : 'set key via Alias Key'}
               subClass={budgetPct != null ? budgetCls : undefined}
-            />
+            >
+              {ll?.error && (
+                <button
+                  className="kpi-action"
+                  title="View AIGateway error"
+                  aria-label="View AIGateway error"
+                  onClick={() => setShowAgwError(true)}
+                >
+                  ⓘ
+                </button>
+              )}
+            </Kpi>
             <Kpi
               label="Cache Hit"
               value={k.cache_hit_available ? fmtPct(k.cache_hit_pct) : 'n/a'}
