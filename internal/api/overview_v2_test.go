@@ -98,3 +98,37 @@ func TestOverviewV2KPIs(t *testing.T) {
 		t.Errorf("timing_stats = %v", tmg)
 	}
 }
+
+func TestOverviewV2Sections(t *testing.T) {
+	out := getV2(t, v2Handler(t))
+	daily := out["daily"].([]any)
+	if len(daily) != 1 {
+		t.Fatalf("daily = %d hari, want 1 (2023-11-14)", len(daily))
+	}
+	d0 := daily[0].(map[string]any)
+	if d0["date"] != "2023-11-14" || d0["tokens"].(float64) != 4810 {
+		t.Errorf("daily[0] = %v", d0)
+	}
+	if len(out["heatmap"].([]any)) == 0 {
+		t.Error("heatmap kosong")
+	}
+	if len(out["by_project"].([]any)) != 2 || len(out["by_harness"].([]any)) != 2 {
+		t.Errorf("groups = %v / %v", out["by_project"], out["by_harness"])
+	}
+	tt := out["top_tools"].([]any)
+	if len(tt) != 1 || tt[0].(map[string]any)["name"] != "bash" {
+		t.Errorf("top_tools = %v", tt)
+	}
+	tc := out["top_commands"].([]any)
+	if len(tc) != 2 || tc[0].(map[string]any)["name"] != "git" {
+		t.Errorf("top_commands = %v", tc)
+	}
+	ts := out["tools_summary"].(map[string]any)
+	if ts["distinct"].(float64) != 1 || ts["total"].(float64) != 2 {
+		t.Errorf("tools_summary = %v, want distinct 1 total 2", ts)
+	}
+	cs := out["commands_summary"].(map[string]any)
+	if cs["distinct"].(float64) != 2 || cs["total"].(float64) != 2 {
+		t.Errorf("commands_summary = %v, want distinct 2 total 2", cs)
+	}
+}

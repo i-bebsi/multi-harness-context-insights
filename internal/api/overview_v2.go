@@ -122,21 +122,76 @@ func (s *Server) handleOverviewV2(w http.ResponseWriter, r *http.Request) {
 		tmg.ModelSeconds = 0
 	}
 
+	daily, err := dailySeries(s.db, f, 400)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	heatmap, err := s.heatmap(now)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	byHarness, err := queryGroups(s.db, f, false, 20)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	byProject, err := queryGroups(s.db, f, true, 20)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	topTools, err := queryTop(s.db, f, false, 10)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	topCommands, err := queryTop(s.db, f, true, 10)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	toolsSum, err := queryTopSummary(s.db, f, false)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	cmdsSum, err := queryTopSummary(s.db, f, true)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
 	writeJSON(w, http.StatusOK, map[string]any{
 		"version":          Version,
 		"range":            map[string]any{"from": f.from, "to": f.to, "harness": f.harness, "project": f.project},
 		"kpis":             k,
 		"token_stats":      ts,
 		"timing_stats":     tmg,
-		"daily":            []any{},
-		"heatmap":          []any{},
-		"by_harness":       []any{},
-		"by_project":       []any{},
-		"top_tools":        []any{},
-		"top_commands":     []any{},
-		"tools_summary":    listSummary{},
-		"commands_summary": listSummary{},
+		"daily":            daily,
+		"heatmap":          heatmap,
+		"by_harness":       byHarness,
+		"by_project":       byProject,
+		"top_tools":        topTools,
+		"top_commands":     topCommands,
+		"tools_summary":    toolsSum,
+		"commands_summary": cmdsSum,
 	})
+}
+
+// queryTopSummary returns distinct/total counts for the tool or command list.
+func queryTopSummary(d *db.DB, f filt, commandMode bool) (listSummary, error) {
+	where, args := f.eventWhere()
+	col := "e.tool_name"
+	if commandMode {
+		col = "e.command_head"
+	}
+	var out listSummary
+	err := d.QueryRow(`SELECT COUNT(DISTINCT `+col+`), COUNT(*) FROM unified_events e
+		JOIN unified_sessions s ON s.id=e.session_id
+		WHERE e.event_type='tool_call' AND `+col+`<>'' AND `+where, args...).Scan(&out.Distinct, &out.Total)
+	return out, err
 }
 
 // querySessionCountsV2 sums turns/steps and counts sessions carrying cache
