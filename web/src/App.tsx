@@ -601,7 +601,7 @@ export default function App() {
       {pricingMsg && <div className={`pricing-msg ${pricingMsg.kind}`}>{pricingMsg.text}</div>}
       {exportError && <div className="error-banner">PDF export failed: {exportError}</div>}
 
-      {view !== 'pricing' && view !== 'overview-v2' && (
+      {view !== 'pricing' && (
         <section className="filters">
         <div className="range-group" role="group" aria-label="Time range">
           {[
@@ -686,10 +686,6 @@ export default function App() {
           project={project}
           tick={tick}
           adapters={adapters}
-          onRange={(v) => change(setRange, v)}
-          onFrom={(v) => change(setFrom, v)}
-          onTo={(v) => change(setTo, v)}
-          onHarness={(v) => change(setHarness, v)}
         />
       ) : (
         <>

@@ -66,18 +66,9 @@ type Adapter = {
   files: number
 }
 
-const RANGE_CHIPS: [string, string][] = [
-  ['today', 'Today'],
-  ['7d', '7d'],
-  ['30d', '30d'],
-  ['all', 'All'],
-  ['custom', 'Custom'],
-]
-
 // Filter state lives in App.tsx; this view only fetches and renders.
 export default function OverviewV2({
   range, from, to, harness, project, tick, adapters,
-  onRange, onFrom, onTo, onHarness,
 }: {
   range: string
   from: string
@@ -86,10 +77,6 @@ export default function OverviewV2({
   project: string
   tick: number
   adapters: Adapter[]
-  onRange: (v: string) => void
-  onFrom: (v: string) => void
-  onTo: (v: string) => void
-  onHarness: (v: string) => void
 }) {
   const [data, setData] = useState<OverviewV2Data | null>(null)
   const [loading, setLoading] = useState(true)
@@ -122,42 +109,11 @@ export default function OverviewV2({
   return (
     <>
       <header className="topbar v2-topbar">
-        <div>
-          <h1>Context Insights</h1>
-          <p>{rangeLabel(range, from, to)}</p>
-        </div>
         <div className="topbar-right">
           <a className="btn-small" href="#v2-paths" title="Jump to Harness & Paths">
             ⚙ Harness &amp; Paths
           </a>
-          <label className="field">
-            Harness
-            <select value={harness} onChange={(e) => onHarness(e.target.value)}>
-              <option value="all">All</option>
-              <option value="hermes">Hermes</option>
-              <option value="opencode">OpenCode</option>
-              <option value="claude-code">Claude Code</option>
-            </select>
-          </label>
           <span className="v2-badge">v{data?.version ?? '…'}</span>
-          <div className="range-group" role="group" aria-label="Time range">
-            {RANGE_CHIPS.map(([value, label]) => (
-              <button
-                key={value}
-                className={range === value ? 'chip active' : 'chip'}
-                onClick={() => onRange(value)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          {range === 'custom' && (
-            <div className="date-range">
-              <input type="date" value={from} onChange={(e) => onFrom(e.target.value)} />
-              <span>→</span>
-              <input type="date" value={to} onChange={(e) => onTo(e.target.value)} />
-            </div>
-          )}
         </div>
       </header>
 
