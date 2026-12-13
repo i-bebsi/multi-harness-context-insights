@@ -861,7 +861,8 @@ tr:last-child td {
 .v2-toolbar .date-range { display: inline-flex; align-items: center; gap: 6px; }
 .v2-path-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .v2-path-list li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.v2-path-list code { font-size: 12px; }
+.v2-paths { scroll-margin-top: 1rem; }
+.v2-path-list code { font-size: 12px; overflow-wrap: anywhere; min-width: 0; }
 .v2-hero {
   display: grid; gap: 14px; margin-bottom: 14px;
   grid-template-columns: 280px minmax(0, 1fr) 250px;

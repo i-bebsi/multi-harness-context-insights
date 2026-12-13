@@ -685,6 +685,7 @@ export default function App() {
           harness={harness}
           project={project}
           tick={tick}
+          adapters={adapters}
           onRange={(v) => change(setRange, v)}
           onFrom={(v) => change(setFrom, v)}
           onTo={(v) => change(setTo, v)}

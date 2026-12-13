@@ -76,7 +76,7 @@ const RANGE_CHIPS: [string, string][] = [
 
 // Filter state lives in App.tsx; this view only fetches and renders.
 export default function OverviewV2({
-  range, from, to, harness, project, tick,
+  range, from, to, harness, project, tick, adapters,
   onRange, onFrom, onTo, onHarness,
 }: {
   range: string
@@ -85,6 +85,7 @@ export default function OverviewV2({
   harness: string
   project: string
   tick: number
+  adapters: Adapter[]
   onRange: (v: string) => void
   onFrom: (v: string) => void
   onTo: (v: string) => void
@@ -93,8 +94,6 @@ export default function OverviewV2({
   const [data, setData] = useState<OverviewV2Data | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [showPaths, setShowPaths] = useState(false)
-  const [adapters, setAdapters] = useState<Adapter[] | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -118,27 +117,15 @@ export default function OverviewV2({
     return () => controller.abort()
   }, [range, from, to, harness, project, tick])
 
-  useEffect(() => {
-    if (!showPaths || adapters) return
-    fetch('api/adapters/status')
-      .then((r) => r.json() as Promise<{ adapters: Adapter[] }>)
-      .then((a) => setAdapters(a.adapters))
-      .catch(() => setAdapters([]))
-  }, [showPaths, adapters])
-
   const k = data?.kpis
 
   return (
     <>
       <section className="v2-toolbar">
         <strong className="v2-brand">Context Insights</strong>
-        <button
-          className={`btn-small ${showPaths ? 'active' : ''}`}
-          onClick={() => setShowPaths((v) => !v)}
-          aria-pressed={showPaths}
-        >
+        <a className="btn-small" href="#v2-paths" title="Jump to Harness & Paths">
           ⚙ Harness &amp; Paths
-        </button>
+        </a>
         <label className="field">
           Harness
           <select value={harness} onChange={(e) => onHarness(e.target.value)}>
@@ -167,34 +154,6 @@ export default function OverviewV2({
           </span>
         )}
       </section>
-
-      {showPaths && (
-        <section className="panel v2-paths">
-          <div className="panel-head">
-            <h2>Harness &amp; Paths</h2>
-            <span className="muted">read-only sources</span>
-          </div>
-          {!adapters ? (
-            <p className="muted">Loading…</p>
-          ) : adapters.length === 0 ? (
-            <p className="muted">No adapters reported.</p>
-          ) : (
-            <ul className="v2-path-list">
-              {adapters.map((a) => (
-                <li key={a.name}>
-                  <span className={`dot ${a.found ? 'on' : ''}`} />
-                  <strong>{a.label}</strong>
-                  <code>{a.path || 'path not configured'}</code>
-                  <span className="muted small">
-                    {fmtInt(a.sessions)} sessions · {fmtInt(a.events)} events · {fmtInt(a.files)} files
-                  </span>
-                  {a.last_error && <span className="error small">{a.last_error}</span>}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
 
       {error && <div className="error-banner">Could not load overview-v2: {error}</div>}
       {loading && !data && <div className="loading">Loading…</div>}
@@ -292,6 +251,30 @@ export default function OverviewV2({
         </section>
         </>
       )}
+
+      <section className="panel v2-paths" id="v2-paths">
+        <div className="panel-head">
+          <h2>Harness &amp; Paths</h2>
+          <span className="muted">read-only sources</span>
+        </div>
+        {adapters.length === 0 ? (
+          <p className="muted">No adapters reported.</p>
+        ) : (
+          <ul className="v2-path-list">
+            {adapters.map((a) => (
+              <li key={a.name}>
+                <span className={`dot ${a.found ? 'on' : ''}`} />
+                <strong>{a.label}</strong>
+                <code>{a.path || 'path not configured'}</code>
+                <span className="muted small">
+                  {fmtInt(a.sessions)} sessions · {fmtInt(a.events)} events · {fmtInt(a.files)} files
+                </span>
+                {a.last_error && <span className="error small">{a.last_error}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </>
   )
 }
