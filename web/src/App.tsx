@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { fmtInt, fmtTokens, fmtCost, fmtPrice, fmtPct, fmtDate, rangeQuery, rangeLabel } from './format'
+import OverviewV2 from './OverviewV2'
 
 type Session = {
   id: string
@@ -320,7 +321,7 @@ export default function App() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [live, setLive] = useState(false)
-  const [view, setView] = useState<'overview' | 'pricing'>('overview')
+  const [view, setView] = useState<'overview' | 'overview-v2' | 'pricing'>('overview')
   const [pricing, setPricing] = useState<PricingTable | null>(null)
   const [pricingLoading, setPricingLoading] = useState(false)
   const [pricingError, setPricingError] = useState('')
@@ -571,6 +572,7 @@ export default function App() {
         <div className="topbar-right">
           <div className="view-switch" role="group" aria-label="View">
             <button className={view === 'overview' ? 'active' : ''} onClick={() => setView('overview')}>Overview</button>
+            <button className={view === 'overview-v2' ? 'active' : ''} onClick={() => setView('overview-v2')}>Overview v2</button>
             <button className={view === 'pricing' ? 'active' : ''} onClick={() => setView('pricing')}>Pricing</button>
           </div>
           <span className={`live-pill ${live ? 'on' : ''}`}>{live ? 'Live' : 'Polling'}</span>
@@ -599,7 +601,7 @@ export default function App() {
       {pricingMsg && <div className={`pricing-msg ${pricingMsg.kind}`}>{pricingMsg.text}</div>}
       {exportError && <div className="error-banner">PDF export failed: {exportError}</div>}
 
-      {view !== 'pricing' && (
+      {view !== 'pricing' && view !== 'overview-v2' && (
         <section className="filters">
         <div className="range-group" role="group" aria-label="Time range">
           {[
@@ -674,6 +676,19 @@ export default function App() {
           onRetry={() => setPricingRetry((n) => n + 1)}
           uploading={pricingUploading}
           onUploadFile={uploadPricingFile}
+        />
+      ) : view === 'overview-v2' ? (
+        <OverviewV2
+          range={range}
+          from={from}
+          to={to}
+          harness={harness}
+          project={project}
+          tick={tick}
+          onRange={(v) => change(setRange, v)}
+          onFrom={(v) => change(setFrom, v)}
+          onTo={(v) => change(setTo, v)}
+          onHarness={(v) => change(setHarness, v)}
         />
       ) : (
         <>
