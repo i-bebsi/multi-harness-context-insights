@@ -754,7 +754,8 @@ func queryTop(d *db.DB, f filt, commandMode bool, limit int) ([]countStat, error
 		return nil, err
 	}
 	defer rows.Close()
-	var out []countStat
+	// Always return an empty list (never JSON null) when there are no rows.
+	out := make([]countStat, 0, limit)
 	for rows.Next() {
 		var c countStat
 		if err := rows.Scan(&c.Name, &c.Count); err != nil {
