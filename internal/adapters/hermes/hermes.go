@@ -306,6 +306,9 @@ func buildHermesEvents(extID string, msgs []message, started, updated float64) [
 			if normalize.IsShellTool(tool) {
 				ev.CommandHead = normalize.CommandHeadFromInput(tc.Arguments)
 			}
+			if tool == normalize.ToolSkill {
+				ev.CommandHead = normalize.SkillNameFromInput(tc.Arguments)
+			}
 			events = append(events, ev)
 			callMap[callID] = callInfo{name: tool, ts: m.Timestamp}
 		}

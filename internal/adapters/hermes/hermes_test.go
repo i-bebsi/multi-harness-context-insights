@@ -10,9 +10,36 @@ import (
 	"testing"
 
 	"agent-context-insights/internal/adapters/common"
+	"agent-context-insights/internal/model"
 	"agent-context-insights/internal/pricing"
 	"agent-context-insights/internal/testutil"
 )
+
+func TestHermesSkillEventCarriesSkillName(t *testing.T) {
+	msgs := []message{
+		{ID: "1", SessionID: "sess-a", Role: "assistant", Timestamp: 100,
+			ToolCalls: []common.ToolCall{
+				{ID: "c1", Name: "skill_view", Arguments: map[string]any{"name": "hermes-agent"}},
+			}},
+		{ID: "2", SessionID: "sess-a", Role: "tool", ToolName: "skill_view", ToolCallID: "c1", Timestamp: 101},
+	}
+	events := buildHermesEvents("sess-a", msgs, 0, 110)
+	var call *model.Event
+	for i := range events {
+		if events[i].EventType == "tool_call" && events[i].ExternalID == "msg:1:call:c1" {
+			call = &events[i]
+		}
+	}
+	if call == nil {
+		t.Fatalf("skill tool_call event not found in %+v", events)
+	}
+	if call.ToolName != "skill" {
+		t.Errorf("ToolName = %q, want skill", call.ToolName)
+	}
+	if call.CommandHead != "hermes-agent" {
+		t.Errorf("CommandHead = %q, want hermes-agent", call.CommandHead)
+	}
+}
 
 func TestHermesAdapterReadWriteAndIncremental(t *testing.T) {
 	dir := t.TempDir()
@@ -46,19 +73,19 @@ func TestHermesAdapterReadWriteAndIncremental(t *testing.T) {
 		t.Fatalf("get sess-a: %v", err)
 	}
 	if !found {
-					rows, qerr := d.Query(`SELECT id, harness, external_session_id, title FROM unified_sessions`)
-					if qerr != nil {
-						t.Logf("query sessions failed: %v", qerr)
-					} else {
-						for rows.Next() {
-							var id, h, ext, title string
-							_ = rows.Scan(&id, &h, &ext, &title)
-							t.Logf("stored session: id=%q harness=%q ext=%q title=%q", id, h, ext, title)
-						}
-						rows.Close()
-					}
-					t.Fatalf("sess-a not found")
-				}
+		rows, qerr := d.Query(`SELECT id, harness, external_session_id, title FROM unified_sessions`)
+		if qerr != nil {
+			t.Logf("query sessions failed: %v", qerr)
+		} else {
+			for rows.Next() {
+				var id, h, ext, title string
+				_ = rows.Scan(&id, &h, &ext, &title)
+				t.Logf("stored session: id=%q harness=%q ext=%q title=%q", id, h, ext, title)
+			}
+			rows.Close()
+		}
+		t.Fatalf("sess-a not found")
+	}
 	if s.Title != "Fixture bash session" {
 		t.Errorf("title = %q", s.Title)
 	}

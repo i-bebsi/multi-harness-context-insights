@@ -12,15 +12,16 @@ import (
 
 // Canonical tool names used by the unified schema and dashboard.
 const (
-	ToolBash    = "bash"
-	ToolRead    = "read"
-	ToolEdit    = "edit"
-	ToolWrite   = "write"
-	ToolGrep    = "grep"
-	ToolGlob    = "glob"
+	ToolBash     = "bash"
+	ToolRead     = "read"
+	ToolEdit     = "edit"
+	ToolWrite    = "write"
+	ToolGrep     = "grep"
+	ToolGlob     = "glob"
 	ToolCompress = "compress"
-	ToolTodo    = "todo"
-	ToolOther   = "other"
+	ToolTodo     = "todo"
+	ToolSkill    = "skill"
+	ToolOther    = "other"
 )
 
 var toolMap = map[string]string{
@@ -47,6 +48,8 @@ var toolMap = map[string]string{
 	// todo / planning
 	"todowrite": ToolTodo, "todo_write": ToolTodo, "update_todos": ToolTodo,
 	"task": ToolOther, "subagent": ToolOther, "agent": ToolOther, "exit": ToolOther,
+	// skills
+	"skill": ToolSkill, "skill_view": ToolSkill, "load_skill": ToolSkill,
 }
 
 // NormalizeTool maps vendor-specific tool names to the canonical set.
@@ -55,14 +58,17 @@ func NormalizeTool(name string) string {
 	if n == "" {
 		return ToolOther
 	}
+	// The exact name wins first: snake_case names like "skill_view" would
+	// otherwise lose everything after the last underscore to the namespace
+	// strip below.
+	if mapped, ok := toolMap[n]; ok {
+		return mapped
+	}
 	// Strip common prefixes/namespaces: "mcp__server__bash", "tools.bash".
 	if i := strings.LastIndexAny(n, "__.:"); i >= 0 {
 		if mapped, ok := toolMap[n[i+1:]]; ok {
 			return mapped
 		}
-	}
-	if mapped, ok := toolMap[n]; ok {
-		return mapped
 	}
 	// Treat obvious variants before falling through.
 	switch {
@@ -80,8 +86,27 @@ func NormalizeTool(name string) string {
 		return ToolGlob
 	case strings.HasPrefix(n, "compress"):
 		return ToolCompress
+	case strings.HasPrefix(n, "skill"):
+		return ToolSkill
 	}
 	return ToolOther
+}
+
+// SkillNameFromInput extracts the skill name from a skill tool's arguments.
+// Harnesses use different keys: Hermes sends {"name": "..."}, Claude Code
+// sends {"skill": "..."} (older builds {"command": "..."}). Non-string or
+// missing values yield "".
+func SkillNameFromInput(args map[string]any) string {
+	for _, key := range []string{"name", "skill", "command"} {
+		v, ok := args[key]
+		if !ok {
+			continue
+		}
+		if s, ok := v.(string); ok {
+			return strings.TrimSpace(s)
+		}
+	}
+	return ""
 }
 
 var shellTools = map[string]bool{

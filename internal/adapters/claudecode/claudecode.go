@@ -46,12 +46,12 @@ type usage struct {
 
 type contentBlock struct {
 	Type      string          `json:"type"`
-	Text       string          `json:"text"`
-	ID         string          `json:"id"`
-	Name       string          `json:"name"`
-	Input      json.RawMessage `json:"input"`
-	ToolUseID  string          `json:"tool_use_id"`
-	Content    json.RawMessage `json:"content"`
+	Text      string          `json:"text"`
+	ID        string          `json:"id"`
+	Name      string          `json:"name"`
+	Input     json.RawMessage `json:"input"`
+	ToolUseID string          `json:"tool_use_id"`
+	Content   json.RawMessage `json:"content"`
 }
 
 type lineMessage struct {
@@ -384,24 +384,24 @@ func syncSession(database *db.DB, a *agg, p *pricing.Pricing, full bool) error {
 		}
 		cost, _ := p.Cost(a.model, a.input, a.output, a.reasoning, a.cacheRead, a.cacheWrite)
 		s := model.Session{
-			ID:                id,
-			Harness:           "claude-code",
-			ExternalSessionID: a.sessionID,
-			ProjectName:       a.project,
-			Title:             title,
-			Model:             a.model,
-			StartedAt:         a.firstTS,
-			UpdatedAt:         a.lastTS,
-			TurnsCount:        a.turns,
-			StepsCount:        a.steps,
-			InputTokens:       a.input,
-			OutputTokens:      a.output,
-			ReasoningTokens:   a.reasoning,
-			CacheReadTokens:   a.cacheRead,
-			CacheWriteTokens:  a.cacheWrite,
-			TotalTokens:       a.input + a.output + a.reasoning + a.cacheRead + a.cacheWrite,
-			EstCostUSD:        cost,
-			CostSource:        "estimated",
+			ID:                 id,
+			Harness:            "claude-code",
+			ExternalSessionID:  a.sessionID,
+			ProjectName:        a.project,
+			Title:              title,
+			Model:              a.model,
+			StartedAt:          a.firstTS,
+			UpdatedAt:          a.lastTS,
+			TurnsCount:         a.turns,
+			StepsCount:         a.steps,
+			InputTokens:        a.input,
+			OutputTokens:       a.output,
+			ReasoningTokens:    a.reasoning,
+			CacheReadTokens:    a.cacheRead,
+			CacheWriteTokens:   a.cacheWrite,
+			TotalTokens:        a.input + a.output + a.reasoning + a.cacheRead + a.cacheWrite,
+			EstCostUSD:         cost,
+			CostSource:         "estimated",
 			LastMessagePreview: a.preview,
 		}
 		return database.UpsertSession(s)
@@ -567,19 +567,22 @@ func processLine(line []byte, lineNo int, source string, modTime time.Time, aggs
 						a.commands[command]++
 					}
 				}
+				if name == normalize.ToolSkill {
+					command = normalize.SkillNameFromInput(input)
+				}
 				useID := b.ID
 				if useID == "" {
 					useID = fmt.Sprintf("line-%d-%d", lineNo, len(a.toolUses))
 				}
 				a.toolUses[useID] = toolUse{name: b.Name, ts: ts}
 				ev := model.Event{
-					SessionID:  "claude-code:" + a.sessionID,
-					Harness:    "claude-code",
-					EventType:  "tool_call",
-					ToolName:   name,
+					SessionID:   "claude-code:" + a.sessionID,
+					Harness:     "claude-code",
+					EventType:   "tool_call",
+					ToolName:    name,
 					CommandHead: command,
-					OccurredAt: ts,
-					ExternalID: externalID(source, lineNo, useID, "tool_use"),
+					OccurredAt:  ts,
+					ExternalID:  externalID(source, lineNo, useID, "tool_use"),
 				}
 				a.events = append(a.events, ev)
 			}

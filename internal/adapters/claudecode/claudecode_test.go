@@ -188,3 +188,38 @@ func TestCommandHeadAndToolNormalization(t *testing.T) {
 		t.Errorf("NormalizeTool(Read) = %q, want read", normalize.NormalizeTool("Read"))
 	}
 }
+
+func TestClaudeSkillEventCarriesSkillName(t *testing.T) {
+	dir := t.TempDir()
+	proj := filepath.Join(dir, "projects", "-work-skill-project")
+	if err := os.MkdirAll(proj, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	src := filepath.Join(proj, "sess-skill.jsonl")
+	testutil.WriteClaudeLines(t, src,
+		testutil.ClaudeLine{Type: "user", SessionID: "sess-skill", CWD: "/work/skill-project", Timestamp: "2026-01-01T00:00:00Z",
+			Message: testutil.ClaudeText("load the skill")},
+		testutil.ClaudeLine{Type: "assistant", SessionID: "sess-skill", CWD: "/work/skill-project", Timestamp: "2026-01-01T00:00:10Z",
+			Message: testutil.ClaudeAssistant([]any{
+				testutil.ClaudeToolUse("tool_s1", "Skill", map[string]any{"skill": "ego-browser"}),
+			}, nil)},
+	)
+
+	d := testutil.OpenDB(t)
+	a := New()
+	if _, err := a.Sync(context.Background(), d, pricing.DefaultPricing(), dir); err != nil {
+		t.Fatalf("sync: %v", err)
+	}
+	var name, head string
+	err := d.QueryRow(`SELECT tool_name, command_head FROM unified_events
+		WHERE session_id='claude-code:sess-skill' AND event_type='tool_call'`).Scan(&name, &head)
+	if err != nil {
+		t.Fatalf("query event: %v", err)
+	}
+	if name != "skill" {
+		t.Errorf("tool_name = %q, want skill", name)
+	}
+	if head != "ego-browser" {
+		t.Errorf("command_head = %q, want ego-browser", head)
+	}
+}
