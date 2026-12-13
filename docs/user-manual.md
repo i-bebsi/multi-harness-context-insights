@@ -338,10 +338,10 @@ Changes apply immediately. The session table pages 50 at a time.
 The **Overview v2** tab is an alternative dashboard layout. It shares the same
 filter bar as the main Overview (range chips, harness, project and search; the
 Sort field is Overview-only), and shows the same topbar. The **Harness & Paths**
-panel at the bottom of the page lists the read-only source paths per harness.
-Card widths in the KPI, donut and ranking grids are fixed (equal columns), so
-long model or project names are truncated with an ellipsis instead of
-stretching a card.
+panel at the bottom of the page merges the per-harness read-only source paths
+with their usage in the selected range (sessions, tokens and cost). Card widths
+in the KPI, donut and ranking grids are fixed (equal columns), so long model or
+project names are truncated with an ellipsis instead of stretching a card.
 
 - **KPI row**: Sessions, Tokens Used, Est. Cost ("N of M priced"), Cache Hit,
   Tool Calls and Active Time.
@@ -355,8 +355,9 @@ stretching a card.
   (session lifetime minus tool runs — this includes model time plus any gaps
   the harnesses do not report separately, such as reasoning latency or TTFT).
   If no lifetime data exists it shows "n/a".
-- **Panels**: By Project, Harnesses, Tool Calls and Command Executions ranked
-  lists.
+- **Panels**: By Project, Skill Loaded, Tool Calls and Command Executions
+  ranked lists (skill loads are excluded from the command list — they are not
+  shell commands).
 - **Skill Loaded**: skills invoked through their harness skill tools (Hermes
   `skill_view`, Claude Code `Skill`), with load counts and session counts per
   skill.
