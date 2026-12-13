@@ -851,10 +851,6 @@ tr:last-child td {
 .donut-center strong { font-size: 15px; }
 .donut-center span { font-size: 11px; color: var(--muted); }
 
-.v2-badge {
-  font-size: 11px; padding: 2px 8px; border-radius: 999px;
-  background: var(--accent-soft); color: var(--accent-text); border: 1px solid var(--border);
-}
 .v2-path-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .v2-path-list li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .v2-paths { scroll-margin-top: 1rem; }

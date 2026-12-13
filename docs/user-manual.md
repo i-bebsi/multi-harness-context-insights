@@ -337,10 +337,9 @@ Changes apply immediately. The session table pages 50 at a time.
 
 The **Overview v2** tab is an alternative dashboard layout. It shares the same
 filter bar as the main Overview (range chips, harness, project, search and
-sort). A slim row below the filter bar holds the ⚙ **Harness & Paths** link and
-the version badge; the link jumps to the **Harness & Paths** panel at the bottom
-of the page, which lists the read-only source paths per harness. Card widths in
-the KPI, donut and ranking grids are fixed (equal columns), so long model or
+sort), and shows the same topbar. The **Harness & Paths** panel at the bottom
+of the page lists the read-only source paths per harness. Card widths in the
+KPI, donut and ranking grids are fixed (equal columns), so long model or
 project names are truncated with an ellipsis instead of stretching a card.
 
 - **KPI row**: Sessions, Tokens Used, Est. Cost ("N of M priced"), Cache Hit,

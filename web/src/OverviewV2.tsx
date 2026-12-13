@@ -108,15 +108,6 @@ export default function OverviewV2({
 
   return (
     <>
-      <header className="topbar v2-topbar">
-        <div className="topbar-right">
-          <a className="btn-small" href="#v2-paths" title="Jump to Harness & Paths">
-            ⚙ Harness &amp; Paths
-          </a>
-          <span className="v2-badge">v{data?.version ?? '…'}</span>
-        </div>
-      </header>
-
       {error && <div className="error-banner">Could not load overview-v2: {error}</div>}
       {loading && !data && <div className="loading">Loading…</div>}
 
