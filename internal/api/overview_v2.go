@@ -162,6 +162,21 @@ func (s *Server) handleOverviewV2(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	skills, err := querySkills(s.db, f, 10)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	skillSum, err := querySkillSummary(s.db, f)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	recent, _, err := querySessions(s.db, f, sessionOpts{limit: 6, sort: "updated_at"})
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"version":          Version,
@@ -177,7 +192,52 @@ func (s *Server) handleOverviewV2(w http.ResponseWriter, r *http.Request) {
 		"top_commands":     topCommands,
 		"tools_summary":    toolsSum,
 		"commands_summary": cmdsSum,
+		"skills":           skills,
+		"skills_summary":   skillSum,
+		"recent_sessions":  recent,
 	})
+}
+
+// skillStat is one loaded skill: the skill name (stored in command_head of
+// skill tool calls), how often it was loaded and in how many sessions.
+type skillStat struct {
+	Name     string `json:"name"`
+	Count    int    `json:"count"`
+	Sessions int    `json:"sessions"`
+}
+
+// querySkills returns the most-loaded skills in the filtered range. Skill
+// invocations are stored as tool_call events with tool_name='skill' and the
+// skill name in command_head (see the adapters).
+func querySkills(d *db.DB, f filt, limit int) ([]skillStat, error) {
+	where, args := f.eventWhere()
+	rows, err := d.Query(`SELECT e.command_head, COUNT(*), COUNT(DISTINCT e.session_id)
+		FROM unified_events e JOIN unified_sessions s ON s.id=e.session_id
+		WHERE e.event_type='tool_call' AND e.tool_name='skill' AND e.command_head<>'' AND `+where+`
+		GROUP BY e.command_head ORDER BY COUNT(*) DESC, e.command_head ASC LIMIT ?`, append(args, limit)...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]skillStat, 0, 8)
+	for rows.Next() {
+		var st skillStat
+		if err := rows.Scan(&st.Name, &st.Count, &st.Sessions); err != nil {
+			return nil, err
+		}
+		out = append(out, st)
+	}
+	return out, rows.Err()
+}
+
+// querySkillSummary returns distinct skill names and total loads in range.
+func querySkillSummary(d *db.DB, f filt) (listSummary, error) {
+	where, args := f.eventWhere()
+	var out listSummary
+	err := d.QueryRow(`SELECT COUNT(DISTINCT e.command_head), COUNT(*)
+		FROM unified_events e JOIN unified_sessions s ON s.id=e.session_id
+		WHERE e.event_type='tool_call' AND e.tool_name='skill' AND e.command_head<>'' AND `+where, args...).Scan(&out.Distinct, &out.Total)
+	return out, err
 }
 
 // queryTopSummary returns distinct/total counts for the tool or command list.

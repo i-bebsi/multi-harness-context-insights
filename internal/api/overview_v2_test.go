@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"agent-context-insights/internal/adapters"
+	"agent-context-insights/internal/model"
 	"agent-context-insights/internal/pricing"
 	"agent-context-insights/internal/testutil"
 	"agent-context-insights/internal/watcher"
@@ -96,6 +97,66 @@ func TestOverviewV2KPIs(t *testing.T) {
 		!approx(tmg["model_seconds"].(float64), 299) ||
 		tmg["available"] != true {
 		t.Errorf("timing_stats = %v", tmg)
+	}
+}
+
+func TestOverviewV2SkillsAndRecentSessions(t *testing.T) {
+	d := testutil.OpenDB(t)
+	cfg := testutil.ConfigWith(filepath.Join(t.TempDir(), "missing.db"), filepath.Join(t.TempDir(), "missing.db"), filepath.Join(t.TempDir(), "missing"))
+	reg := adapters.NewRegistry(cfg, pricing.DefaultPricing(), d)
+	h := NewAPI(d, reg, watcher.NewHub(), pricing.DefaultPricing(), filepath.Join(t.TempDir(), "pricing.json"))
+
+	// Two sessions; skill events grouped by skill name across both.
+	if err := d.UpsertSession(model.Session{
+		ID: "hermes:h1", Harness: "hermes", ExternalSessionID: "h1", ProjectName: "alpha",
+		Title: "Alpha", Model: "test-model", StartedAt: apiBase, UpdatedAt: apiBase + 100,
+		TotalTokens: 100, TurnsCount: 1, StepsCount: 1,
+	}); err != nil {
+		t.Fatalf("upsert h1: %v", err)
+	}
+	if err := d.UpsertSession(model.Session{
+		ID: "claude-code:h2", Harness: "claude-code", ExternalSessionID: "h2", ProjectName: "beta",
+		Title: "Beta", Model: "test-model", StartedAt: apiBase + 200, UpdatedAt: apiBase + 400,
+		TotalTokens: 200, TurnsCount: 1, StepsCount: 1,
+	}); err != nil {
+		t.Fatalf("upsert h2: %v", err)
+	}
+	if err := d.ReplaceSessionEvents("hermes:h1", []model.Event{
+		{SessionID: "hermes:h1", Harness: "hermes", EventType: "tool_call", ToolName: "skill", CommandHead: "hermes-agent", OccurredAt: apiBase + 1},
+		{SessionID: "hermes:h1", Harness: "hermes", EventType: "tool_call", ToolName: "skill", CommandHead: "hermes-agent", OccurredAt: apiBase + 2},
+		{SessionID: "hermes:h1", Harness: "hermes", EventType: "tool_call", ToolName: "skill", CommandHead: "ego-browser", OccurredAt: apiBase + 3},
+	}); err != nil {
+		t.Fatalf("h1 events: %v", err)
+	}
+	if err := d.ReplaceSessionEvents("claude-code:h2", []model.Event{
+		{SessionID: "claude-code:h2", Harness: "claude-code", EventType: "tool_call", ToolName: "skill", CommandHead: "nl2sql", OccurredAt: apiBase + 201},
+	}); err != nil {
+		t.Fatalf("h2 events: %v", err)
+	}
+
+	out := getV2(t, h)
+	skills := out["skills"].([]any)
+	if len(skills) != 3 {
+		t.Fatalf("skills = %d rows, want 3", len(skills))
+	}
+	first := skills[0].(map[string]any)
+	if first["name"] != "hermes-agent" || first["count"].(float64) != 2 || first["sessions"].(float64) != 1 {
+		t.Errorf("skills[0] = %v, want hermes-agent x2 in 1 session", first)
+	}
+	sum := out["skills_summary"].(map[string]any)
+	if sum["distinct"].(float64) != 3 || sum["total"].(float64) != 4 {
+		t.Errorf("skills_summary = %v, want distinct 3 total 4", sum)
+	}
+	recent := out["recent_sessions"].([]any)
+	if len(recent) != 2 {
+		t.Fatalf("recent_sessions = %d, want 2", len(recent))
+	}
+	r0 := recent[0].(map[string]any)
+	if r0["id"] != "claude-code:h2" || r0["title"] != "Beta" {
+		t.Errorf("recent_sessions[0] = %v, want latest-updated session (claude-code:h2 Beta)", r0)
+	}
+	if _, ok := r0["last_message_preview"]; !ok {
+		t.Errorf("recent_sessions[0] missing last_message_preview: %v", r0)
 	}
 }
 
