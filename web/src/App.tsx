@@ -238,6 +238,7 @@ export default function App() {
   const [project, setProject] = useState('all')
   const [q, setQ] = useState('')
   const [tick, setTick] = useState(0)
+  const [manual, setManual] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [live, setLive] = useState(false)
@@ -560,7 +561,7 @@ export default function App() {
         </label>
         <div className="filter-actions">
           <button className="btn-small" onClick={resetFilters}>Reset</button>
-          <button className="btn-small" onClick={() => setTick((t) => t + 1)}>Refresh</button>
+          <button className="btn-small" onClick={() => setManual((n) => n + 1)}>Refresh</button>
         </div>
       </section>
       )}
@@ -582,6 +583,7 @@ export default function App() {
           harness={harness}
           project={project}
           tick={tick}
+          manual={manual}
           adapters={adapters}
           exportRef={overviewV2Ref}
         />

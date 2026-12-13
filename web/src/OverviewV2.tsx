@@ -80,7 +80,7 @@ type Adapter = {
 
 // Filter state lives in App.tsx; this view only fetches and renders.
 export default function OverviewV2({
-  range, from, to, harness, project, tick, adapters, exportRef,
+  range, from, to, harness, project, tick, manual, adapters, exportRef,
 }: {
   range: string
   from: string
@@ -88,6 +88,7 @@ export default function OverviewV2({
   harness: string
   project: string
   tick: number
+  manual: number
   adapters: Adapter[]
   exportRef: Ref<HTMLDivElement>
 }) {
@@ -102,10 +103,15 @@ export default function OverviewV2({
 
   useEffect(() => {
     const controller = new AbortController()
-    // Only filter changes (not live SSE ticks) surface the loading indicator.
     const filterKey = `${range}|${from}|${to}|${harness}|${project}`
+    // Surface the loading indicator on filter changes (not live SSE ticks) and
+    // on a manual Refresh click.
     if (prevFilterKey.current !== filterKey) {
       prevFilterKey.current = filterKey
+      setRefreshing(true)
+    }
+    if (prevManual.current !== manual) {
+      prevManual.current = manual
       setRefreshing(true)
     }
     setLoading(true)
@@ -129,11 +135,12 @@ export default function OverviewV2({
         }
       })
     return () => controller.abort()
-  }, [range, from, to, harness, project, tick])
+  }, [range, from, to, harness, project, tick, manual])
 
   const k = data?.kpis
   const harnessUsage = new Map((data?.by_harness ?? []).map((h) => [h.harness ?? '', h]))
   const prevFilterKey = useRef(`${range}|${from}|${to}|${harness}|${project}`)
+  const prevManual = useRef(0)
 
   // LiteLLM actual cost + key alias: fetched when the range or the stored key
   // changes. The key lives in browser localStorage; it is relayed to the Go

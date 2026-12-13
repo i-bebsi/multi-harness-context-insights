@@ -115,7 +115,6 @@ func (s *Server) handleOverviewV2(w http.ResponseWriter, r *http.Request) {
 		ToolRunSeconds:  toolRunMS / 1000,
 		Available:       agg.ActiveSeconds > 0,
 		ThroughputTPS:   k.ThroughputTPS,
-		Note:            "Tool-run time comes from tool_result durations; TTFT/tool-args latency is not tracked by the harnesses.",
 	}
 	tmg.ModelSeconds = tmg.LifetimeSeconds - tmg.ToolRunSeconds
 	if tmg.ModelSeconds < 0 {
