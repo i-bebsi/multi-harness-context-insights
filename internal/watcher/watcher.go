@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
@@ -62,17 +63,17 @@ type Coordinator struct {
 	reg      *adapters.Registry
 	debounce time.Duration
 
-	mu          sync.Mutex
-	dirty       map[string]bool
-	timers      map[string]*time.Timer
-	syncing     map[string]bool
+	mu           sync.Mutex
+	dirty        map[string]bool
+	timers       map[string]*time.Timer
+	syncing      map[string]bool
 	fingerprints map[string]string
 
-	watcher *fsnotify.Watcher
-	hasWatch        bool
-	initialSyncing  bool
-	hub             *Hub
-	ctx             context.Context
+	watcher        *fsnotify.Watcher
+	hasWatch       bool
+	initialSyncing bool
+	hub            *Hub
+	ctx            context.Context
 }
 
 // New creates a coordinator. The initial sync is performed by Start.
@@ -81,13 +82,13 @@ func New(d *db.DB, reg *adapters.Registry, debounceMS int) *Coordinator {
 		debounceMS = 500
 	}
 	return &Coordinator{
-		reg:       reg,
-		debounce:  time.Duration(debounceMS) * time.Millisecond,
-		dirty:     map[string]bool{},
-		timers:    map[string]*time.Timer{},
-		syncing:   map[string]bool{},
+		reg:          reg,
+		debounce:     time.Duration(debounceMS) * time.Millisecond,
+		dirty:        map[string]bool{},
+		timers:       map[string]*time.Timer{},
+		syncing:      map[string]bool{},
 		fingerprints: map[string]string{},
-		hub:       NewHub(),
+		hub:          NewHub(),
 	}
 }
 
@@ -193,6 +194,14 @@ func (c *Coordinator) fingerprint(name string) string {
 	return strings.Join(parts, "\n")
 }
 
+// isBenignWatchError reports whether a fsnotify error can be safely ignored.
+// Files next to a watched source (e.g. another app's SQLite -wal in the same
+// directory) can vanish between the change event and fsnotify's own lstat,
+// yielding ENOENT; that is harmless noise, not a watcher failure.
+func isBenignWatchError(err error) bool {
+	return errors.Is(err, fs.ErrNotExist)
+}
+
 func (c *Coordinator) setupWatches() {
 	w, err := fsnotify.NewWatcher()
 	if err != nil {
@@ -238,6 +247,12 @@ func (c *Coordinator) setupWatches() {
 					}
 				}
 			case err := <-w.Errors:
+				if isBenignWatchError(err) {
+					// A file next to a watched source (e.g. another app's
+					// SQLite -wal) vanished before fsnotify could inspect it;
+					// harmless noise, not a watcher failure.
+					continue
+				}
 				log.Printf("watcher error: %v", err)
 			case <-c.ctx.Done():
 				return
