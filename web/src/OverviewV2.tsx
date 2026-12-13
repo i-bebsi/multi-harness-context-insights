@@ -215,8 +215,9 @@ export default function OverviewV2({
             />
             <Kpi
               label="Actual Cost"
-              value={!ll ? '—' : ll.configured ? fmtCost2(ll.spend) : '-'}
-              sub={!ll ? 'LiteLLM' : ll.error ? 'LiteLLM: ' + ll.error : ll.configured ? 'LiteLLM · key total' : 'set key via Alias Key card'}
+              value={!ll ? '—' : ll.configured ? fmtCost2(ll.spend) : 'not configured'}
+              valueClass={ll && !ll.configured ? 'kpi-sm' : undefined}
+              sub={!ll ? 'LiteLLM' : ll.error ? 'LiteLLM: ' + ll.error : ll.configured ? 'LiteLLM · key total' : 'set key via Alias Key'}
             />
             <Kpi
               label="Cache Hit"
@@ -231,7 +232,8 @@ export default function OverviewV2({
             />
             <Kpi
               label="Alias Key"
-              value={!ll ? '—' : ll.configured ? ll.alias || '(no alias)' : '-'}
+              value={!ll ? '—' : ll.configured ? ll.alias || '(no alias)' : 'not configured'}
+              valueClass={ll && !ll.configured ? 'kpi-sm' : undefined}
               sub={ll?.configured ? (ll.alias ? 'LiteLLM key' : 'no alias set on key') : 'LiteLLM API key'}
             >
               <button
@@ -530,11 +532,11 @@ function RankList({ title, sub, rows }: {
   )
 }
 
-function Kpi({ label, value, sub, children }: { label: string; value: string; sub: string; children?: ReactNode }) {
+function Kpi({ label, value, sub, valueClass, children }: { label: string; value: string; sub: string; valueClass?: string; children?: ReactNode }) {
   return (
     <div className="kpi v2-kpi">
       <span className="kpi-label">{label}</span>
-      <strong>{value}</strong>
+      <strong className={valueClass}>{value}</strong>
       <span className="kpi-sub">{sub}</span>
       {children}
     </div>

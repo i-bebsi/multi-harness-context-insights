@@ -12,10 +12,15 @@ export const fmtPrice = (n: number) => {
 export const fmtPct = (n: number) => `${((n || 0) * 100).toFixed(1)}%`
 export const fmtDate = (ts: number) => new Date(ts * 1000).toLocaleString()
 
-// fmtDuration renders seconds as "1d05h" (>= 24h, days+hours), "1h22m" /
-// "5m03s" / "42s".
+// fmtDuration renders seconds as "3M05d" (>= 30 days, months+days), "1d05h"
+// (>= 24h, days+hours), "1h22m" / "5m03s" / "42s".
 export const fmtDuration = (seconds: number) => {
   const s = Math.max(0, Math.round(seconds || 0))
+  if (s >= 30 * 86400) {
+    const M = Math.floor(s / (30 * 86400))
+    const d = Math.floor((s % (30 * 86400)) / 86400)
+    return `${M}M${pad2(d)}d`
+  }
   if (s >= 86400) {
     const d = Math.floor(s / 86400)
     const hh = Math.floor((s % 86400) / 3600)
