@@ -40,6 +40,7 @@ func NewAPI(d *db.DB, reg *adapters.Registry, hub *watcher.Hub, p *pricing.Prici
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/health", s.handleHealth)
 	mux.HandleFunc("/api/overview", s.handleOverview)
+	mux.HandleFunc("/api/overview-v2", s.handleOverviewV2)
 	mux.HandleFunc("/api/sessions", s.handleSessions)
 	mux.HandleFunc("/api/adapters/status", s.handleAdapterStatus)
 	mux.HandleFunc("/api/pricing", s.handlePricingRequest)
