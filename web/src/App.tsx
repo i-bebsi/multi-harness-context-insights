@@ -433,7 +433,7 @@ export default function App() {
 
       pdf.setTextColor(15, 23, 42)
       pdf.setFontSize(16)
-      pdf.text('Agent Context Insights — Overview', imgX, 14)
+      pdf.text('Harness Insights — Overview', imgX, 14)
       pdf.setFontSize(9)
       pdf.setTextColor(71, 85, 105)
       const filters: string[] = []

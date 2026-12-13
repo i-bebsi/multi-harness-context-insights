@@ -1,4 +1,4 @@
-# Agent Context Insights
+# Harness Insights
 
 Local-first, read-only observability for AI coding agents. One Go binary reads
 Hermes Agent, OpenCode and Claude Code data, normalizes it into a single SQLite

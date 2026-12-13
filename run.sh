@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build (unless asked) and run the Agent Context Insights dashboard.
+# Build (unless asked) and run the Harness Insights dashboard.
 set -euo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"

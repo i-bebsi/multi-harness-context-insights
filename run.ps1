@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Builds (unless asked) and runs the Agent Context Insights dashboard.
+    Builds (unless asked) and runs the Harness Insights dashboard.
 
 .DESCRIPTION
     On Windows, runs build.ps1 and then starts bin\agent-context-insights.exe.

@@ -1,7 +1,7 @@
-# Agent Context Insights — User Manual
+# Harness Insights — User Manual
 
 This manual covers installation, configuration, daily use, metrics and
-troubleshooting for the local Agent Context Insights dashboard.
+troubleshooting for the local Harness Insights dashboard.
 
 ## 1. Quick start
 
@@ -129,7 +129,7 @@ Create `/etc/systemd/system/agent-context-insights.service` (adjust paths/user):
 
 ```ini
 [Unit]
-Description=Agent Context Insights
+Description=Harness Insights
 After=network-online.target
 
 [Service]

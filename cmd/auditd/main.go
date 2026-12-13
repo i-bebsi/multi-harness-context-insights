@@ -1,4 +1,4 @@
-// Command auditd runs the local Agent Context Insights server.
+// Command auditd runs the local Harness Insights server.
 //
 // It reads Hermes/OpenCode/Claude Code data read-only, normalizes it into a
 // single SQLite database, and serves an embedded dashboard plus REST/SSE API.

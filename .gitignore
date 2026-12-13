@@ -3,6 +3,7 @@
 /dist/
 /web/node_modules/
 /web/dist/
+/PRD.md
 
 # Local databases, logs and scratch
 *.db
