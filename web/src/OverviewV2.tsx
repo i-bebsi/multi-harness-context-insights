@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import Donut, { DonutSegment } from './Donut'
 import { fmtInt, fmtTokens, fmtCost2, fmtPct, fmtDuration, rangeQuery, rangeLabel } from './format'
 
 type Daily = { date: string; sessions: number; tokens: number; cost: number; tool_calls: number; commands: number }
@@ -199,6 +200,7 @@ export default function OverviewV2({
       {loading && !data && <div className="loading">Loading…</div>}
 
       {k && (
+        <>
         <section className="v2-hero">
           <div className="v2-kpis">
             <Kpi label="Sessions" value={fmtInt(k.sessions)} sub={`incl. ${fmtInt(k.archived_sessions)} archived`} />
@@ -229,6 +231,66 @@ export default function OverviewV2({
             <ActivityHeatmap days={data?.heatmap ?? []} />
           </div>
         </section>
+
+        <section className="grid two">
+          <DonutCard
+            title="Token Stats"
+            sub={`${fmtTokens(data?.token_stats.total_tokens ?? 0)} total`}
+            format={fmtTokens}
+            center={fmtTokens(data?.token_stats.total_tokens ?? 0)}
+            segments={[
+              { label: 'Input (system·user·ctx)', value: data?.token_stats.input_tokens ?? 0, color: TOKEN_COLORS.input },
+              { label: 'Output (answers)', value: data?.token_stats.output_tokens ?? 0, color: TOKEN_COLORS.output },
+              { label: 'Reasoning', value: data?.token_stats.reasoning_tokens ?? 0, color: TOKEN_COLORS.reasoning },
+              { label: 'Cache read', value: data?.token_stats.cache_read_tokens ?? 0, color: TOKEN_COLORS.cacheRead },
+              { label: 'Cache write', value: data?.token_stats.cache_write_tokens ?? 0, color: TOKEN_COLORS.cacheWrite },
+            ]}
+          />
+          <DonutCard
+            title="Timing Stats"
+            sub="Session lifetime"
+            format={fmtDuration}
+            center={data?.timing_stats.available ? fmtDuration(data.timing_stats.lifetime_seconds) : 'n/a'}
+            subCenter={data?.timing_stats.available ? `${Math.round(data.timing_stats.throughput_tps)} tok/s` : undefined}
+            note={data?.timing_stats.note}
+            segments={[
+              { label: 'Tool runs', value: data?.timing_stats.tool_run_seconds ?? 0, color: TOKEN_COLORS.cacheRead },
+              { label: 'Model & other', value: data?.timing_stats.model_seconds ?? 0, color: TOKEN_COLORS.input },
+            ]}
+          />
+        </section>
+
+        <section className="v2-lists">
+          <RankList
+            title="By Project"
+            sub={`${data?.by_project.length ?? 0} proj · ${fmtTokens(k.total_tokens)}`}
+            rows={(data?.by_project ?? []).map((p) => ({
+              name: p.project || '(no project)',
+              count: p.sessions,
+              detail: `${fmtTokens(p.tokens)} tok · ${fmtCost2(p.cost_usd)}`,
+            }))}
+          />
+          <RankList
+            title="Harnesses"
+            sub={`${data?.by_harness.length ?? 0} active`}
+            rows={(data?.by_harness ?? []).map((h) => ({
+              name: HARNESS_LABEL[h.harness ?? ''] ?? h.harness ?? '',
+              count: h.sessions,
+              detail: `${fmtTokens(h.tokens)} tok · ${fmtCost2(h.cost_usd)}`,
+            }))}
+          />
+          <RankList
+            title="Tool Calls"
+            sub={`${data?.tools_summary.distinct ?? 0} tools · ${fmtInt(data?.tools_summary.total ?? 0)}`}
+            rows={(data?.top_tools ?? []).map((t) => ({ name: t.name, count: t.count }))}
+          />
+          <RankList
+            title="Command Executions"
+            sub={`${data?.commands_summary.distinct ?? 0} programs · ${fmtInt(data?.commands_summary.total ?? 0)}`}
+            rows={(data?.top_commands ?? []).map((c) => ({ name: c.name, count: c.count }))}
+          />
+        </section>
+        </>
       )}
     </>
   )
@@ -317,6 +379,88 @@ function ActivityHeatmap({ days }: { days: HeatCell[] }) {
       </div>
     </div>
   )
+}
+
+const TOKEN_COLORS = {
+  input: '#38bdf8',
+  output: '#a78bfa',
+  reasoning: '#f472b6',
+  cacheRead: '#34d399',
+  cacheWrite: '#fbbf24',
+}
+
+function DonutCard({ title, sub, segments, center, subCenter, format, note }: {
+  title: string
+  sub: string
+  segments: DonutSegment[]
+  center: string
+  subCenter?: string
+  format: (n: number) => string
+  note?: string
+}) {
+  const total = segments.reduce((a, s) => a + Math.max(0, s.value), 0)
+  return (
+    <div className="panel">
+      <div className="panel-head">
+        <h2>{title}</h2>
+        <span className="muted">{sub}</span>
+      </div>
+      <div className="donut-row">
+        <Donut segments={segments} size={150} thickness={16} center={center} sub={subCenter} />
+        <ul className="legend">
+          {segments.map((s) => (
+            <li key={s.label}>
+              <span className="sw" style={{ background: s.color }} />
+              <span className="legend-label">{s.label}</span>
+              <strong>{total > 0 ? fmtPct(Math.max(0, s.value) / total) : '0%'}</strong>
+              <span className="muted">{format(Math.max(0, s.value))}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      {note && <p className="muted small">{note}</p>}
+    </div>
+  )
+}
+
+function RankList({ title, sub, rows }: {
+  title: string
+  sub: string
+  rows: { name: string; count: number; detail?: string }[]
+}) {
+  const max = Math.max(1, ...rows.map((r) => r.count))
+  return (
+    <div className="panel">
+      <div className="panel-head">
+        <h2>{title}</h2>
+        <span className="muted">{sub}</span>
+      </div>
+      {rows.length === 0 ? (
+        <p className="muted">No data in this range.</p>
+      ) : (
+        <ul className="rank-bars">
+          {rows.map((r) => (
+            <li key={r.name}>
+              <div className="rb-top">
+                <span className="rb-name">{r.name}</span>
+                <strong>{fmtInt(r.count)}</strong>
+              </div>
+              <div className="rb-track">
+                <div className="rb-fill" style={{ width: `${(r.count / max) * 100}%` }} />
+              </div>
+              {r.detail && <span className="muted small">{r.detail}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+const HARNESS_LABEL: Record<string, string> = {
+  hermes: 'Hermes',
+  opencode: 'OpenCode',
+  'claude-code': 'Claude Code',
 }
 
 function Kpi({ label, value, sub }: { label: string; value: string; sub: string }) {
