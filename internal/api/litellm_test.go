@@ -8,132 +8,64 @@ import (
 	"testing"
 )
 
-// fakeLiteLLM starts an httptest server that serves the given routes for the
-// LiteLLM endpoints, temporarily pointing litellmBase at it.
-func fakeLiteLLM(t *testing.T, spendPages [][]struct {
-	Spend float64 `json:"spend"`
-}, keyInfo string) string {
+// fakeLiteLLM starts an httptest server serving GET /key/info with the given
+// body, temporarily pointing litellmBase at it.
+func fakeLiteLLM(t *testing.T, keyInfo string, status int) {
 	t.Helper()
-	var page int
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/spend/logs/v2" {
-			if page >= len(spendPages) {
-				http.Error(w, "no more pages", http.StatusInternalServerError)
-				return
-			}
-			data := spendPages[page]
-			page++
-			json.NewEncoder(w).Encode(map[string]any{
-				"data":        data,
-				"total_pages": len(spendPages),
-			})
+		if r.URL.Path != "/key/info" {
+			http.NotFound(w, r)
 			return
 		}
-		if r.URL.Path == "/key/info" {
-			w.Header().Set("Content-Type", "application/json")
-			w.Write([]byte(keyInfo))
+		if status != http.StatusOK {
+			w.WriteHeader(status)
+			w.Write([]byte(`{"detail":"forbidden"}`))
 			return
 		}
-		http.NotFound(w, r)
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(keyInfo))
 	}))
 	t.Cleanup(srv.Close)
 	old := litellmBase
 	litellmBase = srv.URL
 	t.Cleanup(func() { litellmBase = old })
-	return srv.URL
 }
 
-func TestLitellmDate(t *testing.T) {
+func TestLitellmKeyInfo(t *testing.T) {
 	cases := []struct {
-		sec      float64
-		endOfDay bool
-		want     string
+		name      string
+		body      string
+		wantSpend float64
+		wantAlias string
 	}{
-		{1702497600, false, "2023-12-13 00:00:00"},
-		{1702497600, true, "2023-12-13 23:59:59"},
-		{0, false, "1970-01-01 00:00:00"},
-	}
-	for _, c := range cases {
-		if got := litellmDate(c.sec, c.endOfDay); got != c.want {
-			t.Errorf("litellmDate(%v,%v)=%q want %q", c.sec, c.endOfDay, got, c.want)
-		}
-	}
-}
-
-func TestLitellmSpendSum(t *testing.T) {
-	fakeLiteLLM(t, [][]struct {
-		Spend float64 `json:"spend"`
-	}{
-		{{1.25}, {2.5}},
-	}, `{}`)
-	got, err := litellmSpend(context.Background(), "sk-test", 1000, 2000)
-	if err != nil {
-		t.Fatalf("litellmSpend: %v", err)
-	}
-	if got != 3.75 {
-		t.Errorf("sum=%v want 3.75", got)
-	}
-}
-
-func TestLitellmSpendPagination(t *testing.T) {
-	fakeLiteLLM(t, [][]struct {
-		Spend float64 `json:"spend"`
-	}{
-		{{1.0}},
-		{{2.0}},
-	}, `{}`)
-	got, err := litellmSpend(context.Background(), "sk-test", 1000, 2000)
-	if err != nil {
-		t.Fatalf("litellmSpend: %v", err)
-	}
-	if got != 3.0 {
-		t.Errorf("sum=%v want 3.0 (across 2 pages)", got)
-	}
-}
-
-func TestLitellmNon200(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusUnauthorized)
-		w.Write([]byte("forbidden"))
-	}))
-	t.Cleanup(srv.Close)
-	old := litellmBase
-	litellmBase = srv.URL
-	t.Cleanup(func() { litellmBase = old })
-	if _, err := litellmSpend(context.Background(), "sk-bad", 1000, 2000); err == nil {
-		t.Fatal("expected error for non-200 response")
-	}
-}
-
-func TestLitellmKeyAlias(t *testing.T) {
-	cases := []struct {
-		name string
-		body string
-		want string
-	}{
-		{"flat alias", `{"key_name":"user-k","key_alias":"my-alias"}`, "my-alias"},
-		{"flat name only", `{"key_name":"user-k"}`, "user-k"},
-		{"wrapped alias", `{"key":"sk-x","info":{"key_name":"user-k","key_alias":"prod-key"}}`, "prod-key"},
-		{"wrapped name only", `{"key":"sk-x","info":{"key_name":"user-k"}}`, "user-k"},
-		{"empty", `{}`, ""},
+		{"wrapped spend+alias", `{"key":"sk-x","info":{"key_name":"user-k","key_alias":"prod-key","spend":5.5}}`, 5.5, "prod-key"},
+		{"wrapped name only", `{"key":"sk-x","info":{"key_name":"user-k","spend":1.25}}`, 1.25, "user-k"},
+		{"flat spend+alias", `{"key_name":"user-k","key_alias":"my-alias","spend":0.75}`, 0.75, "my-alias"},
+		{"flat name only", `{"key_name":"user-k","spend":0}`, 0, "user-k"},
+		{"zero spend", `{"key":"sk-x","info":{"key_name":"u","spend":0}}`, 0, "u"},
+		{"empty", `{}`, 0, ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				w.Write([]byte(c.body))
-			}))
-			t.Cleanup(srv.Close)
-			old := litellmBase
-			litellmBase = srv.URL
-			t.Cleanup(func() { litellmBase = old })
-			got, err := litellmKeyAlias(context.Background(), "sk-test")
+			fakeLiteLLM(t, c.body, http.StatusOK)
+			spend, alias, err := litellmKeyInfo(context.Background(), "sk-test")
 			if err != nil {
-				t.Fatalf("litellmKeyAlias: %v", err)
+				t.Fatalf("litellmKeyInfo: %v", err)
 			}
-			if got != c.want {
-				t.Errorf("alias=%q want %q", got, c.want)
+			if spend != c.wantSpend {
+				t.Errorf("spend=%v want %v", spend, c.wantSpend)
+			}
+			if alias != c.wantAlias {
+				t.Errorf("alias=%q want %q", alias, c.wantAlias)
 			}
 		})
+	}
+}
+
+func TestLitellmKeyInfoNon200(t *testing.T) {
+	fakeLiteLLM(t, `{}`, http.StatusForbidden)
+	if _, _, err := litellmKeyInfo(context.Background(), "sk-bad"); err == nil {
+		t.Fatal("expected error for non-200 /key/info response")
 	}
 }
 
@@ -155,11 +87,7 @@ func TestHandleLiteLLMStatusNoKey(t *testing.T) {
 }
 
 func TestHandleLiteLLMStatusKeySet(t *testing.T) {
-	fakeLiteLLM(t, [][]struct {
-		Spend float64 `json:"spend"`
-	}{
-		{{0.5}},
-	}, `{"key":"k","info":{"key_name":"user-k","key_alias":"my-alias"}}`)
+	fakeLiteLLM(t, `{"key":"k","info":{"key_name":"user-k","key_alias":"my-alias","spend":0.5}}`, http.StatusOK)
 	s := &Server{}
 	req := httptest.NewRequest(http.MethodGet, "/api/litellm/status?range=7d", nil)
 	req.Header.Set("Authorization", "Bearer sk-test")

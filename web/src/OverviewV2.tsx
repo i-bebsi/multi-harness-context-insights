@@ -192,7 +192,7 @@ export default function OverviewV2({
             <Kpi
               label="Actual Cost"
               value={!ll ? '—' : ll.configured ? fmtCost2(ll.spend) : 'not configured'}
-              sub={!ll ? 'LiteLLM' : ll.error ? 'LiteLLM: ' + ll.error : ll.configured ? 'LiteLLM (usage)' : 'set key via Alias Key card'}
+              sub={!ll ? 'LiteLLM' : ll.error ? 'LiteLLM: ' + ll.error : ll.configured ? 'LiteLLM · key total' : 'set key via Alias Key card'}
             />
             <Kpi
               label="Cache Hit"

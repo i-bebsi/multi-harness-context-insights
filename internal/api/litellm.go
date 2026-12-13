@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"time"
 )
 
 // litellmBase is the LiteLLM / AIGateway root. Spend and key-info endpoints
@@ -23,21 +22,13 @@ type litellmStatus struct {
 	Error      string  `json:"error,omitempty"`
 }
 
-// litellmDate renders a unix-seconds instant as the LiteLLM date literal used
-// by /spend/logs/v2 (UTC, YYYY-MM-DD with a space separator). endOfDay pins to
-// the last second of that calendar date.
-func litellmDate(sec float64, endOfDay bool) string {
-	t := time.Unix(int64(sec), 0).UTC()
-	s := t.Format("2006-01-02")
-	if endOfDay {
-		return s + " 23:59:59"
-	}
-	return s + " 00:00:00"
-}
-
-// handleLiteLLMStatus is a CORS-free relay to the LiteLLM spend/key endpoints.
+// handleLiteLLMStatus is a CORS-free relay to the LiteLLM /key/info endpoint.
 // The browser sends the stored key as an Authorization Bearer header; it is
 // never persisted server-side.
+//
+// A LiteLLM virtual key is typically allowed only llm_api_routes and /key/info,
+// so the key's own tracked spend and alias both come from a single /key/info
+// call (spend is the key's cumulative total, not range-filtered).
 func (s *Server) handleLiteLLMStatus(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		w.Header().Set("Allow", http.MethodGet)
@@ -49,102 +40,64 @@ func (s *Server) handleLiteLLMStatus(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, litellmStatus{Configured: false})
 		return
 	}
-	f, err := parseFilter(r, float64(time.Now().Unix()))
-	if err != nil {
-		writeErr(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	spend, spendErr := litellmSpend(r.Context(), key, f.from, f.to)
-	alias, _ := litellmKeyAlias(r.Context(), key)
+	spend, alias, err := litellmKeyInfo(r.Context(), key)
 	out := litellmStatus{Configured: true, Spend: spend, Alias: alias}
-	if spendErr != nil {
-		out.Error = spendErr.Error()
+	if err != nil {
+		out.Error = err.Error()
 	}
 	writeJSON(w, http.StatusOK, out)
 }
 
-// litellmSpend sums the spend field across every page of /spend/logs/v2 in the
-// window [from,to] (unix seconds) for the given key.
-func litellmSpend(ctx context.Context, key string, from, to float64) (float64, error) {
-	var sum float64
-	for page := 1; page <= 100; page++ {
-		u := litellmBase + "/spend/logs/v2?" + url.Values{
-			"start_date": {litellmDate(from, false)},
-			"end_date":   {litellmDate(to, true)},
-			"page":       {fmt.Sprint(page)},
-			"page_size":  {"1000"},
-		}.Encode()
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
-		if err != nil {
-			return sum, err
-		}
-		req.Header.Set("Authorization", "Bearer "+key)
-		resp, err := http.DefaultClient.Do(req)
-		if err != nil {
-			return sum, err
-		}
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-		resp.Body.Close()
-		if resp.StatusCode != http.StatusOK {
-			return sum, fmt.Errorf("litellm spend logs HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
-		}
-		var pl struct {
-			Data []struct {
-				Spend float64 `json:"spend"`
-			} `json:"data"`
-			TotalPages int `json:"total_pages"`
-		}
-		if err := json.Unmarshal(body, &pl); err != nil {
-			return sum, err
-		}
-		for _, l := range pl.Data {
-			sum += l.Spend
-		}
-		if pl.TotalPages <= 1 || len(pl.Data) == 0 || page >= pl.TotalPages {
-			break
-		}
-	}
-	return sum, nil
-}
-
-// litellmKeyAlias returns the alias (falling back to key_name) of the given key.
-// Handles both the flat (<=1.74) and wrapped {key,info} (>=1.81) response shapes.
-func litellmKeyAlias(ctx context.Context, key string) (string, error) {
+// litellmKeyInfo fetches GET /key/info for the given key and returns its total
+// tracked spend (USD) and its alias (falling back to key_name). Handles both
+// response shapes: flat (<=1.74) and wrapped {key, info} (>=1.81).
+func litellmKeyInfo(ctx context.Context, key string) (spend float64, alias string, err error) {
 	u := litellmBase + "/key/info?" + url.Values{"key": {key}}.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
-		return "", err
+		return 0, "", err
 	}
 	req.Header.Set("Authorization", "Bearer "+key)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return "", err
+		return 0, "", err
 	}
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("litellm key info HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+		return 0, "", fmt.Errorf("litellm key info HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
 	}
 	var flat struct {
-		KeyName  string `json:"key_name"`
-		KeyAlias string `json:"key_alias"`
+		KeyName  string  `json:"key_name"`
+		KeyAlias string  `json:"key_alias"`
+		Spend    float64 `json:"spend"`
 	}
 	var wrapped struct {
 		Info struct {
-			KeyName  string `json:"key_name"`
-			KeyAlias string `json:"key_alias"`
+			KeyName  string  `json:"key_name"`
+			KeyAlias string  `json:"key_alias"`
+			Spend    float64 `json:"spend"`
 		} `json:"info"`
 	}
 	_ = json.Unmarshal(body, &flat)
 	_ = json.Unmarshal(body, &wrapped)
-	if flat.KeyAlias != "" {
-		return flat.KeyAlias, nil
+	// A wrapped response carries the key fields under "info"; otherwise the
+	// older flat shape was returned.
+	if wrapped.Info.KeyName != "" || wrapped.Info.KeyAlias != "" {
+		spend = wrapped.Info.Spend
+		alias = firstNonEmpty(wrapped.Info.KeyAlias, wrapped.Info.KeyName)
+	} else {
+		spend = flat.Spend
+		alias = firstNonEmpty(flat.KeyAlias, flat.KeyName)
 	}
-	if flat.KeyName != "" {
-		return flat.KeyName, nil
+	return spend, alias, nil
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if v != "" {
+			return v
+		}
 	}
-	if wrapped.Info.KeyAlias != "" {
-		return wrapped.Info.KeyAlias, nil
-	}
-	return wrapped.Info.KeyName, nil
+	return ""
 }
