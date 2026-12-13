@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type Ref } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import Donut, { DonutSegment } from './Donut'
 import SessionCard from './SessionCard'
 import { Session, fmtInt, fmtTokens, fmtCost2, fmtPct, fmtDuration, rangeQuery, rangeLabel } from './format'
@@ -58,6 +58,13 @@ type OverviewV2Data = {
   recent_sessions: Session[]
 }
 
+type LiteLLMStatus = {
+  configured: boolean
+  spend: number
+  alias: string
+  error?: string
+}
+
 type Adapter = {
   name: string
   label: string
@@ -88,6 +95,10 @@ export default function OverviewV2({
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
+  const [ll, setLl] = useState<LiteLLMStatus | null>(null)
+  const [keyVer, setKeyVer] = useState(0)
+  const [showKeyInput, setShowKeyInput] = useState(false)
+  const [keyInput, setKeyInput] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -124,6 +135,42 @@ export default function OverviewV2({
   const harnessUsage = new Map((data?.by_harness ?? []).map((h) => [h.harness ?? '', h]))
   const prevFilterKey = useRef(`${range}|${from}|${to}|${harness}|${project}`)
 
+  // LiteLLM actual cost + key alias: fetched when the range or the stored key
+  // changes. The key lives in browser localStorage; it is relayed to the Go
+  // backend as an Authorization header and never persisted server-side.
+  useEffect(() => {
+    const controller = new AbortController()
+    const key = localStorage.getItem('aci-litellm-key') ?? ''
+    if (!key) {
+      setLl({ configured: false, spend: 0, alias: '' })
+      return () => controller.abort()
+    }
+    const qs = rangeQuery(range, from, to, harness, project).toString()
+    fetch('api/litellm/status?' + qs, {
+      signal: controller.signal,
+      headers: { Authorization: 'Bearer ' + key },
+    })
+      .then((r) => {
+        if (!r.ok) throw new Error(`litellm: HTTP ${r.status}`)
+        return r.json() as Promise<LiteLLMStatus>
+      })
+      .then(setLl)
+      .catch((err: Error) => {
+        if (err.name !== 'AbortError')
+          setLl({ configured: true, spend: 0, alias: '', error: err.message })
+      })
+    return () => controller.abort()
+  }, [range, from, to, harness, project, keyVer])
+
+  function saveLitellmKey() {
+    const v = keyInput.trim()
+    if (v) localStorage.setItem('aci-litellm-key', v)
+    else localStorage.removeItem('aci-litellm-key')
+    setKeyInput('')
+    setShowKeyInput(false)
+    setKeyVer((n) => n + 1)
+  }
+
   return (
     <>
       {refreshing && <div className="v2-loading-pill">Updating…</div>}
@@ -143,6 +190,11 @@ export default function OverviewV2({
               sub={`${fmtInt(k.priced_sessions)} of ${fmtInt(k.sessions)} priced`}
             />
             <Kpi
+              label="Actual Cost"
+              value={!ll ? '—' : ll.configured ? fmtCost2(ll.spend) : 'not configured'}
+              sub={!ll ? 'LiteLLM' : ll.error ? 'LiteLLM: ' + ll.error : ll.configured ? 'LiteLLM (usage)' : 'set key via Alias Key card'}
+            />
+            <Kpi
               label="Cache Hit"
               value={k.cache_hit_available ? fmtPct(k.cache_hit_pct) : 'n/a'}
               sub={`across ${fmtInt(k.sessions_with_cache)} sessions`}
@@ -153,6 +205,34 @@ export default function OverviewV2({
               value={fmtDuration(k.active_seconds)}
               sub={`${fmtInt(k.model_calls)} model calls`}
             />
+            <Kpi
+              label="Alias Key"
+              value={!ll ? '—' : ll.configured ? ll.alias || '(no alias)' : 'not configured'}
+              sub={ll?.configured ? (ll.alias ? 'LiteLLM key' : 'no alias set on key') : 'LiteLLM API key'}
+            >
+              <button
+                className="kpi-action"
+                title="Set LiteLLM API key"
+                aria-label="Set LiteLLM API key"
+                onClick={() => setShowKeyInput((v) => !v)}
+              >
+                🔑
+              </button>
+              {showKeyInput && (
+                <div className="kpi-key-input">
+                  <input
+                    type="password"
+                    placeholder="sk-…"
+                    value={keyInput}
+                    onChange={(e) => setKeyInput(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') saveLitellmKey() }}
+                    autoFocus
+                  />
+                  <button className="btn-small" onClick={saveLitellmKey}>Save</button>
+                  <button className="btn-small" onClick={() => setShowKeyInput(false)}>Cancel</button>
+                </div>
+              )}
+            </Kpi>
           </div>
           <DualChart days={(data?.daily ?? []).slice(-30)} title={rangeLabel(range, from, to)} />
           <div className="panel v2-activity">
@@ -440,12 +520,13 @@ function RankList({ title, sub, rows }: {
   )
 }
 
-function Kpi({ label, value, sub }: { label: string; value: string; sub: string }) {
+function Kpi({ label, value, sub, children }: { label: string; value: string; sub: string; children?: ReactNode }) {
   return (
     <div className="kpi v2-kpi">
       <span className="kpi-label">{label}</span>
       <strong>{value}</strong>
       <span className="kpi-sub">{sub}</span>
+      {children}
     </div>
   )
 }
