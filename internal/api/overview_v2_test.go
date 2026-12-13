@@ -147,6 +147,18 @@ func TestOverviewV2SkillsAndRecentSessions(t *testing.T) {
 	if sum["distinct"].(float64) != 3 || sum["total"].(float64) != 4 {
 		t.Errorf("skills_summary = %v, want distinct 3 total 4", sum)
 	}
+	// Skill loads are not shell commands: they must stay out of the
+	// command-execution list and summary.
+	cmds := out["top_commands"].([]any)
+	for _, c := range cmds {
+		if name := c.(map[string]any)["name"]; name == "hermes-agent" || name == "ego-browser" || name == "nl2sql" {
+			t.Errorf("top_commands contains skill %q: %v", name, cmds)
+		}
+	}
+	cmdSum := out["commands_summary"].(map[string]any)
+	if cmdSum["total"].(float64) != 0 {
+		t.Errorf("commands_summary = %v, want 0 (skills are not commands)", cmdSum)
+	}
 	recent := out["recent_sessions"].([]any)
 	if len(recent) != 2 {
 		t.Fatalf("recent_sessions = %d, want 2", len(recent))

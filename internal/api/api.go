@@ -742,6 +742,9 @@ func queryTop(d *db.DB, f filt, commandMode bool, limit int) ([]countStat, error
 	col := "e.tool_name"
 	if commandMode {
 		col = "e.command_head"
+		// Skill invocations carry the skill name in command_head, but they are
+		// not shell commands (and have their own panel).
+		where += " AND e.tool_name<>'skill'"
 	}
 	rows, err := d.Query(`SELECT `+col+`, COUNT(*) FROM unified_events e
 		JOIN unified_sessions s ON s.id=e.session_id

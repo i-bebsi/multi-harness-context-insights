@@ -246,6 +246,9 @@ func queryTopSummary(d *db.DB, f filt, commandMode bool) (listSummary, error) {
 	col := "e.tool_name"
 	if commandMode {
 		col = "e.command_head"
+		// Skill invocations carry the skill name in command_head, but they are
+		// not shell commands (and have their own panel).
+		where += " AND e.tool_name<>'skill'"
 	}
 	var out listSummary
 	err := d.QueryRow(`SELECT COUNT(DISTINCT `+col+`), COUNT(*) FROM unified_events e

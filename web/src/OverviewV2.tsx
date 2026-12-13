@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import Donut, { DonutSegment } from './Donut'
 import SessionCard from './SessionCard'
-import { Session, HARNESS_LABEL, fmtInt, fmtTokens, fmtCost2, fmtPct, fmtDuration, rangeQuery, rangeLabel } from './format'
+import { Session, fmtInt, fmtTokens, fmtCost2, fmtPct, fmtDuration, rangeQuery, rangeLabel } from './format'
 
 type Daily = { date: string; sessions: number; tokens: number; cost: number; tool_calls: number; commands: number }
 type HeatCell = { date: string; sessions: number; tokens: number; level: number }
@@ -110,6 +110,7 @@ export default function OverviewV2({
   }, [range, from, to, harness, project, tick])
 
   const k = data?.kpis
+  const harnessUsage = new Map((data?.by_harness ?? []).map((h) => [h.harness ?? '', h]))
 
   return (
     <>
@@ -188,12 +189,12 @@ export default function OverviewV2({
             }))}
           />
           <RankList
-            title="Harnesses"
-            sub={`${data?.by_harness.length ?? 0} active`}
-            rows={(data?.by_harness ?? []).map((h) => ({
-              name: HARNESS_LABEL[h.harness ?? ''] ?? h.harness ?? '',
-              count: h.sessions,
-              detail: `${fmtTokens(h.tokens)} tok · ${fmtCost2(h.cost_usd)}`,
+            title="Skill Loaded"
+            sub={`${data?.skills_summary.distinct ?? 0} skills · ${fmtInt(data?.skills_summary.total ?? 0)} loads`}
+            rows={(data?.skills ?? []).map((s) => ({
+              name: s.name,
+              count: s.count,
+              detail: `loaded in ${fmtInt(s.sessions)} session${s.sessions === 1 ? '' : 's'}`,
             }))}
           />
           <RankList
@@ -209,15 +210,6 @@ export default function OverviewV2({
         </section>
 
         <section className="v2-extras">
-          <RankList
-            title="Skill Loaded"
-            sub={`${data?.skills_summary.distinct ?? 0} skills · ${fmtInt(data?.skills_summary.total ?? 0)} loads`}
-            rows={(data?.skills ?? []).map((s) => ({
-              name: s.name,
-              count: s.count,
-              detail: `loaded in ${fmtInt(s.sessions)} session${s.sessions === 1 ? '' : 's'}`,
-            }))}
-          />
           <section className="panel">
             <div className="panel-head">
               <h2>Recent sessions</h2>
@@ -240,23 +232,31 @@ export default function OverviewV2({
       <section className="panel v2-paths" id="v2-paths">
         <div className="panel-head">
           <h2>Harness &amp; Paths</h2>
-          <span className="muted">read-only sources</span>
+          <span className="muted">read-only sources · usage in range</span>
         </div>
         {adapters.length === 0 ? (
           <p className="muted">No adapters reported.</p>
         ) : (
           <ul className="v2-path-list">
-            {adapters.map((a) => (
-              <li key={a.name}>
-                <span className={`dot ${a.found ? 'on' : ''}`} />
-                <strong>{a.label}</strong>
-                <code>{a.path || 'path not configured'}</code>
-                <span className="muted small">
-                  {fmtInt(a.sessions)} sessions · {fmtInt(a.events)} events · {fmtInt(a.files)} files
-                </span>
-                {a.last_error && <span className="error small">{a.last_error}</span>}
-              </li>
-            ))}
+            {adapters.map((a) => {
+              const u = harnessUsage.get(a.name)
+              return (
+                <li key={a.name}>
+                  <span className={`dot ${a.found ? 'on' : ''}`} />
+                  <strong>{a.label}</strong>
+                  <code>{a.path || 'path not configured'}</code>
+                  <span className="muted small">
+                    {fmtInt(a.sessions)} sessions · {fmtInt(a.events)} events · {fmtInt(a.files)} files
+                  </span>
+                  {u && (
+                    <span className="muted small">
+                      in range: {fmtInt(u.sessions)} sessions · {fmtTokens(u.tokens)} tok · {fmtCost2(u.cost_usd)}
+                    </span>
+                  )}
+                  {a.last_error && <span className="error small">{a.last_error}</span>}
+                </li>
+              )
+            })}
           </ul>
         )}
       </section>
