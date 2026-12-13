@@ -656,15 +656,17 @@ export default function App() {
             onChange={(e) => change(setQ, e.target.value)}
           />
         </label>
-        <label className="field">
-          Sort
-          <select value={sort} onChange={(e) => change(setSort, e.target.value)}>
-            <option value="updated_at">Last updated</option>
-            <option value="started_at">Started</option>
-            <option value="total_tokens">Tokens</option>
-            <option value="title">Title</option>
-          </select>
-        </label>
+        {view !== 'overview-v2' && (
+          <label className="field">
+            Sort
+            <select value={sort} onChange={(e) => change(setSort, e.target.value)}>
+              <option value="updated_at">Last updated</option>
+              <option value="started_at">Started</option>
+              <option value="total_tokens">Tokens</option>
+              <option value="title">Title</option>
+            </select>
+          </label>
+        )}
       </section>
       )}
 
