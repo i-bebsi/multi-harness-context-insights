@@ -549,9 +549,21 @@ export default function App() {
 
       pdf.setFillColor(255, 255, 255)
       pdf.rect(0, 0, pageWidth, pageHeight, 'F')
+
+      // Image placement first: the header text aligns to the dashboard's left
+      // edge (same x), so title and content read as one block. When the image
+      // spans the full content width this equals the page margin.
+      const drawWidth = contentWidth
+      const drawHeight = canvas.height * (drawWidth / canvas.width)
+      const fit = Math.min(1, contentHeight / drawHeight)
+      const imgWidth = drawWidth * fit
+      const imgHeight = drawHeight * fit
+      const imgX = margin + (contentWidth - imgWidth) / 2
+      const imgY = headerHeight + (contentHeight - imgHeight) / 2
+
       pdf.setTextColor(15, 23, 42)
       pdf.setFontSize(16)
-      pdf.text('Agent Context Insights — Overview v2', margin, 14)
+      pdf.text('Agent Context Insights — Overview v2', imgX, 14)
       pdf.setFontSize(9)
       pdf.setTextColor(71, 85, 105)
       const filters: string[] = []
@@ -561,20 +573,15 @@ export default function App() {
       const filterText = filters.length ? ` · Filters: ${filters.join(' · ')}` : ''
       pdf.text(
         `Range: ${rangeLabel(range, from, to)}${filterText} · Generated: ${new Date().toLocaleString()}`,
-        margin,
+        imgX,
         19,
       )
 
-      const drawWidth = contentWidth
-      const drawHeight = canvas.height * (drawWidth / canvas.width)
-      const fit = Math.min(1, contentHeight / drawHeight)
-      const imgWidth = drawWidth * fit
-      const imgHeight = drawHeight * fit
       pdf.addImage(
         canvas.toDataURL('image/jpeg', 0.95),
         'JPEG',
-        margin + (contentWidth - imgWidth) / 2,
-        headerHeight + (contentHeight - imgHeight) / 2,
+        imgX,
+        imgY,
         imgWidth,
         imgHeight,
       )
