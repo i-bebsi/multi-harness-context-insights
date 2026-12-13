@@ -220,23 +220,102 @@ export default function OverviewV2({
               sub={`${fmtInt(k.model_calls)} model calls`}
             />
           </div>
-          <div className="panel v2-chart">
-            <div className="panel-head">
-              <h2>{rangeLabel(range, from, to)}</h2>
-              <span className="muted">Tokens &amp; Est. Cost</span>
-            </div>
-            <p className="muted">chart placeholder</p>
-          </div>
+          <DualChart days={(data?.daily ?? []).slice(-30)} title={rangeLabel(range, from, to)} />
           <div className="panel v2-activity">
             <div className="panel-head">
               <h2>Activity</h2>
               <span className="muted">sessions</span>
             </div>
-            <p className="muted">heatmap placeholder</p>
+            <ActivityHeatmap days={data?.heatmap ?? []} />
           </div>
         </section>
       )}
     </>
+  )
+}
+
+function DualChart({ days, title }: { days: Daily[]; title: string }) {
+  const maxT = Math.max(1, ...days.map((d) => d.tokens))
+  const maxC = Math.max(1e-9, ...days.map((d) => d.cost))
+  return (
+    <div className="panel v2-chart">
+      <div className="panel-head">
+        <h2>{title}</h2>
+        <span className="muted">Tokens &amp; Est. Cost</span>
+      </div>
+      {days.length === 0 ? (
+        <p className="muted">No activity in this range.</p>
+      ) : (
+        <>
+          <div className="dc-scale">
+            <span>{fmtTokens(maxT)}</span>
+            <span>{fmtCost2(maxC)}</span>
+          </div>
+          <div className="dc-plot">
+            {days.map((d) => (
+              <div
+                className="dc-col"
+                key={d.date}
+                title={`${d.date}: ${fmtTokens(d.tokens)} tok · ${fmtCost2(d.cost)}`}
+              >
+                <div className="dc-bars">
+                  <div className="dc-bar tokens" style={{ height: `${(d.tokens / maxT) * 100}%` }} />
+                  <div className="dc-bar cost" style={{ height: `${(d.cost / maxC) * 100}%` }} />
+                </div>
+                <span className="dc-label">{d.date.slice(5)}</span>
+              </div>
+            ))}
+          </div>
+          <div className="dc-legend">
+            <span><i className="sw tokens" /> Tokens</span>
+            <span><i className="sw cost" /> Est. Cost</span>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+function ActivityHeatmap({ days }: { days: HeatCell[] }) {
+  if (days.length === 0) return <p className="muted">No activity.</p>
+  const first = new Date(days[0].date + 'T00:00:00Z')
+  const offset = (first.getUTCDay() + 6) % 7 // Monday = 0
+  const weeks = Math.ceil((days.length + offset) / 7)
+  const months: { text: string; col: number }[] = []
+  for (let i = 0; i < days.length; i += 7) {
+    const d = new Date(days[i].date + 'T00:00:00Z')
+    const prevMonth = i === 0 ? -1 : new Date(days[i - 7].date + 'T00:00:00Z').getUTCMonth()
+    if (d.getUTCMonth() !== prevMonth) {
+      months.push({ text: d.toLocaleString('en-US', { month: 'short' }), col: Math.floor((i + offset) / 7) + 1 })
+    }
+  }
+  return (
+    <div className="hm-wrap">
+      <div className="hm-side">
+        <span>Mon</span>
+        <span>Wed</span>
+        <span>Fri</span>
+      </div>
+      <div className="hm-body">
+        <div className="hm-months" style={{ gridTemplateColumns: `repeat(${weeks}, 10px)` }}>
+          {months.map((m) => (
+            <span key={`${m.text}-${m.col}`} style={{ gridColumn: m.col }}>{m.text}</span>
+          ))}
+        </div>
+        <div className="hm-grid" style={{ gridTemplateColumns: `repeat(${weeks}, 10px)` }}>
+          {Array.from({ length: offset }).map((_, i) => (
+            <span key={`pad-${i}`} className="hm-cell empty" />
+          ))}
+          {days.map((d) => (
+            <span
+              key={d.date}
+              className={`hm-cell lv${d.level}`}
+              title={`${d.date}: ${fmtInt(d.sessions)} sessions · ${fmtTokens(d.tokens)} tok`}
+            />
+          ))}
+        </div>
+      </div>
+    </div>
   )
 }
 
