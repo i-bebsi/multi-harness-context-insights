@@ -18,6 +18,7 @@ var aigatewayBase = "http://10.30.103.19:4000"
 type aigatewayStatus struct {
 	Configured bool    `json:"configured"`
 	Spend      float64 `json:"spend"`
+	MaxBudget  float64 `json:"max_budget"`
 	Alias      string  `json:"alias"`
 	Error      string  `json:"error,omitempty"`
 }
@@ -40,8 +41,8 @@ func (s *Server) handleAIGatewayStatus(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, aigatewayStatus{Configured: false})
 		return
 	}
-	spend, alias, err := aigatewayKeyInfo(r.Context(), key)
-	out := aigatewayStatus{Configured: true, Spend: spend, Alias: alias}
+	spend, alias, maxBudget, err := aigatewayKeyInfo(r.Context(), key)
+	out := aigatewayStatus{Configured: true, Spend: spend, MaxBudget: maxBudget, Alias: alias}
 	if err != nil {
 		out.Error = err.Error()
 	}
@@ -49,34 +50,37 @@ func (s *Server) handleAIGatewayStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 // aigatewayKeyInfo fetches GET /key/info for the given key and returns its total
-// tracked spend (USD) and its alias (falling back to key_name). Handles both
-// response shapes: flat (<=1.74) and wrapped {key, info} (>=1.81).
-func aigatewayKeyInfo(ctx context.Context, key string) (spend float64, alias string, err error) {
+// tracked spend (USD), max budget (USD, 0 if unset) and its alias (falling back
+// to key_name). Handles both response shapes: flat (<=1.74) and wrapped
+// {key, info} (>=1.81).
+func aigatewayKeyInfo(ctx context.Context, key string) (spend float64, alias string, maxBudget float64, err error) {
 	u := aigatewayBase + "/key/info?" + url.Values{"key": {key}}.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
-		return 0, "", err
+		return 0, "", 0, err
 	}
 	req.Header.Set("Authorization", "Bearer "+key)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return 0, "", err
+		return 0, "", 0, err
 	}
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return 0, "", fmt.Errorf("aigateway key info HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+		return 0, "", 0, fmt.Errorf("aigateway key info HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
 	}
 	var flat struct {
-		KeyName  string  `json:"key_name"`
-		KeyAlias string  `json:"key_alias"`
-		Spend    float64 `json:"spend"`
+		KeyName   string  `json:"key_name"`
+		KeyAlias  string  `json:"key_alias"`
+		Spend     float64 `json:"spend"`
+		MaxBudget float64 `json:"max_budget"`
 	}
 	var wrapped struct {
 		Info struct {
-			KeyName  string  `json:"key_name"`
-			KeyAlias string  `json:"key_alias"`
-			Spend    float64 `json:"spend"`
+			KeyName   string  `json:"key_name"`
+			KeyAlias  string  `json:"key_alias"`
+			Spend     float64 `json:"spend"`
+			MaxBudget float64 `json:"max_budget"`
 		} `json:"info"`
 	}
 	_ = json.Unmarshal(body, &flat)
@@ -85,12 +89,14 @@ func aigatewayKeyInfo(ctx context.Context, key string) (spend float64, alias str
 	// older flat shape was returned.
 	if wrapped.Info.KeyName != "" || wrapped.Info.KeyAlias != "" {
 		spend = wrapped.Info.Spend
+		maxBudget = wrapped.Info.MaxBudget
 		alias = firstNonEmpty(wrapped.Info.KeyAlias, wrapped.Info.KeyName)
 	} else {
 		spend = flat.Spend
+		maxBudget = flat.MaxBudget
 		alias = firstNonEmpty(flat.KeyAlias, flat.KeyName)
 	}
-	return spend, alias, nil
+	return spend, alias, maxBudget, nil
 }
 
 func firstNonEmpty(vals ...string) string {

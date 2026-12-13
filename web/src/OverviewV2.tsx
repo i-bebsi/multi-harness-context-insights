@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import Donut, { DonutSegment } from './Donut'
 import SessionCard from './SessionCard'
-import { Session, fmtInt, fmtTokens, fmtCost2, fmtPct, fmtDuration, rangeQuery, rangeLabel } from './format'
+import { Session, fmtInt, fmtTokens, fmtCost2, fmtPrice, fmtPct, fmtDuration, rangeQuery, rangeLabel } from './format'
 
 type Daily = { date: string; sessions: number; tokens: number; cost: number; tool_calls: number; commands: number }
 type HeatCell = { date: string; sessions: number; tokens: number; level: number }
@@ -61,6 +61,7 @@ type OverviewV2Data = {
 type AIGatewayStatus = {
   configured: boolean
   spend: number
+  max_budget: number
   alias: string
   error?: string
 }
@@ -148,7 +149,7 @@ export default function OverviewV2({
     const controller = new AbortController()
     const key = localStorage.getItem('aci-aigateway-key') ?? ''
     if (!key) {
-      setLl({ configured: false, spend: 0, alias: '' })
+      setLl({ configured: false, spend: 0, max_budget: 0, alias: '' })
       return () => controller.abort()
     }
     const qs = rangeQuery(range, from, to, harness, project).toString()
@@ -163,7 +164,7 @@ export default function OverviewV2({
       .then(setLl)
       .catch((err: Error) => {
         if (err.name !== 'AbortError')
-          setLl({ configured: true, spend: 0, alias: '', error: err.message })
+          setLl({ configured: true, spend: 0, max_budget: 0, alias: '', error: err.message })
       })
     return () => controller.abort()
   }, [range, from, to, harness, project, keyVer])
@@ -222,9 +223,9 @@ export default function OverviewV2({
             />
             <Kpi
               label="Actual Cost"
-              value={!ll ? '—' : ll.configured ? fmtCost2(ll.spend) : 'not configured'}
+              value={!ll ? '—' : ll.configured ? (ll.max_budget > 0 ? `$${fmtPrice(ll.spend)}/$${fmtPrice(ll.max_budget)}` : fmtCost2(ll.spend)) : 'not configured'}
               valueClass={ll && !ll.configured ? 'kpi-sm' : undefined}
-              sub={!ll ? 'AIGateway' : ll.error ? 'AIGateway: ' + ll.error : ll.configured ? 'AIGateway · key total' : 'set key via Alias Key'}
+              sub={!ll ? 'AIGateway' : ll.error ? 'AIGateway: ' + ll.error : ll.configured ? (ll.max_budget > 0 ? `${fmtPct(ll.spend / ll.max_budget)} of budget` : 'AIGateway · key total') : 'set key via Alias Key'}
             />
             <Kpi
               label="Cache Hit"
