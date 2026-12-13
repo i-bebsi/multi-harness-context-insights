@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { fmtInt, fmtTokens, fmtCost, fmtPrice, fmtPct, fmtDate, rangeQuery, rangeLabel } from './format'
 
 type Session = {
   id: string
@@ -121,16 +122,6 @@ const HARNESS_LABEL: Record<string, string> = {
   'claude-code': 'Claude Code',
 }
 
-const fmtInt = (n: number) => new Intl.NumberFormat('en-US').format(n || 0)
-const fmtTokens = (n: number) =>
-  new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(n || 0)
-const fmtCost = (n: number) => `$${(n || 0).toFixed(4)}`
-const fmtPrice = (n: number) => {
-  if (!n) return '0'
-  return n.toFixed(4).replace(/0+$/, '').replace(/\.$/, '')
-}
-const fmtPct = (n: number) => `${((n || 0) * 100).toFixed(1)}%`
-const fmtDate = (ts: number) => new Date(ts * 1000).toLocaleString()
 const shortDate = (iso: string) => iso.slice(5)
 
 type Theme = 'light' | 'dark'
@@ -142,15 +133,6 @@ function rangePart(range: string, from: string, to: string): string {
   if (range === '7d') return '7-days'
   if (range === '30d') return '30-days'
   return range
-}
-
-function rangeLabel(range: string, from: string, to: string): string {
-  if (range === 'today') return 'Today'
-  if (range === '7d') return 'Last 7 days'
-  if (range === '30d') return 'Last 30 days'
-  if (range === 'all') return 'All time'
-  if (range === 'custom' && from && to) return `Custom (${from} to ${to})`
-  return 'Custom'
 }
 
 function timestampStamp(d = new Date()): string {
@@ -372,21 +354,7 @@ export default function App() {
   useEffect(() => {
     const controller = new AbortController()
     setLoading(true)
-    const base = new URLSearchParams()
-    let rangeParam = range
-    if (range === 'custom') {
-      if (from && to) {
-        base.set('range', 'custom')
-        base.set('from', from)
-        base.set('to', to)
-      } else {
-        rangeParam = '7d'
-      }
-    } else {
-      base.set('range', rangeParam)
-    }
-    if (harness !== 'all') base.set('harness', harness)
-    if (project !== 'all') base.set('project', project)
+    const base = rangeQuery(range, from, to, harness, project)
     if (q) base.set('q', q)
 
     const qs = base.toString()

@@ -1,0 +1,48 @@
+const pad2 = (n: number) => String(n).padStart(2, '0')
+
+export const fmtInt = (n: number) => new Intl.NumberFormat('en-US').format(n || 0)
+export const fmtTokens = (n: number) =>
+  new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(n || 0)
+export const fmtCost = (n: number) => `$${(n || 0).toFixed(4)}`
+export const fmtCost2 = (n: number) => `$${(n || 0).toFixed(2)}`
+export const fmtPrice = (n: number) => {
+  if (!n) return '0'
+  return n.toFixed(4).replace(/0+$/, '').replace(/\.$/, '')
+}
+export const fmtPct = (n: number) => `${((n || 0) * 100).toFixed(1)}%`
+export const fmtDate = (ts: number) => new Date(ts * 1000).toLocaleString()
+
+// fmtDuration renders seconds as "1h22m" / "5m03s" / "42s".
+export const fmtDuration = (seconds: number) => {
+  const s = Math.max(0, Math.round(seconds || 0))
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const sec = s % 60
+  if (h > 0) return `${h}h${pad2(m)}m`
+  if (m > 0) return `${m}m${pad2(sec)}s`
+  return `${sec}s`
+}
+
+// rangeQuery builds the query string shared by overview, overview-v2 and sessions.
+export function rangeQuery(range: string, from: string, to: string, harness: string, project: string): URLSearchParams {
+  const base = new URLSearchParams()
+  if (range === 'custom' && from && to) {
+    base.set('range', 'custom')
+    base.set('from', from)
+    base.set('to', to)
+  } else {
+    base.set('range', range === 'custom' ? '7d' : range)
+  }
+  if (harness !== 'all') base.set('harness', harness)
+  if (project !== 'all') base.set('project', project)
+  return base
+}
+
+export function rangeLabel(range: string, from: string, to: string): string {
+  if (range === 'today') return 'Today'
+  if (range === '7d') return 'Last 7 days'
+  if (range === '30d') return 'Last 30 days'
+  if (range === 'all') return 'All time'
+  if (range === 'custom' && from && to) return `Custom (${from} to ${to})`
+  return 'Custom'
+}
