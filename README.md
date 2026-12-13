@@ -21,20 +21,18 @@ locks, or repairs them.
 - **Pricing**: editable JSON table per model, default fallback, `harness` vs
   `estimated` cost source; CSV download/upload with a used-model list and
   recalculation of local estimates.
-- **Dashboard**: KPI cards, token composition, daily bar chart, 365-day heatmap,
-  by-harness/by-project breakdowns, top tools/commands, session cards, a
-  paginated session table, adapter status, live SSE refresh and filters
-  (time range, harness, project, search, sort).
+- **Dashboard**: a single Overview layout — KPI row (sessions, tokens, cost,
+  cache hit, tool calls, active time), daily tokens+cost chart, 365-day
+  activity heatmap, Token/Timing Stats donuts, By Project / Skill Loaded /
+  Tool Calls / Command Executions panels, recent-session cards, a merged
+  Harness & Paths panel, live SSE refresh and filters (time range, harness,
+  project, search). Backed by `GET /api/overview-v2`; `/api/overview` and
+  `/api/sessions` remain available for scripts.
 - **Theme**: light/dark toggle in the header, persisted in the browser and
   initialised from the OS color-scheme preference.
-- **PDF export**: Overview export renders the current dashboard and filters to
-  a light A4-landscape PDF; filenames include the selected range and a
-  timestamp. Overview v2 export renders the whole dashboard scaled to fit a
-  **single** A4-landscape page.
-- **Overview v2 tab**: an alternative dashboard layout (`docs/mockdown-overvire-v2.md`)
-  with a KPI row, daily tokens+cost chart, activity heatmap, Token/Timing Stats
-  donuts and By Project / Harnesses / Tool Calls / Command Executions panels,
-  backed by `GET /api/overview-v2`.
+- **PDF export**: renders the whole Overview dashboard scaled to fit a
+  **single** A4-landscape page; filenames include the selected range and a
+  timestamp.
 - **API**: `/api/health`, `/api/overview`, `/api/sessions`, `/api/adapters/status`,
   `/api/pricing`, `/api/events` (SSE), plus the embedded SPA.
 - **Quality gates**: synthetic fixtures for all three harnesses, `go test -race`,

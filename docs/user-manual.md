@@ -288,69 +288,33 @@ wins (`cost_source: harness`); otherwise the calculated value is
 ### Filters
 
 - **Time range**: Today, Last 7 days, Last 30 days, All, or Custom (two date
-  inputs). The default is 7 days.
+  inputs). The default is Today.
 - **Harness**: All, Hermes, OpenCode, Claude Code.
 - **Project**: populated from the current range; choose All or one project.
 - **Search**: title, project, external session id or model (substring).
-- **Sort**: last updated, started, tokens, or title.
 
-Changes apply immediately. The session table pages 50 at a time.
+Changes apply immediately: an "Updating…" pill appears and the Overview content
+dims until the fresh data arrives; background live-refreshes do not trigger it.
 
 ### Theme and PDF export
 
 - Use the **Light/Dark** button in the header to switch themes. The choice is
   stored in the browser and used on the next visit; the first visit follows the
   OS color-scheme setting.
-- **Export PDF** (Overview only) renders the current overview, including the
-  active filters, to a print-friendly light PDF. The filename includes the
-  range (`today`, `7-days`, `30-days`, `all`, or `custom_FROM_TO`) and a local
-  timestamp, for example
-  `agent-context-insights-overview_7-days_20261212-183149.pdf`. Long dashboards
-  paginate across multiple A4 landscape pages.
-- **Export PDF** (Overview v2) captures the whole Overview v2 dashboard —
-  KPIs, chart, heatmap, donuts, panels, recent sessions and Harness & Paths —
-  scaled to fit a **single** A4-landscape page
-  (`agent-context-insights-overview-v2_<range>_<timestamp>.pdf`).
+- **Export PDF** renders the whole Overview dashboard — KPI row, chart,
+  heatmap, donuts, panels, recent sessions and Harness & Paths — scaled to fit
+  a **single** A4-landscape page with the title aligned to the dashboard
+  content. The filename includes the range (`today`, `7-days`, `30-days`,
+  `all`, or `custom_FROM_TO`) and a local timestamp, for example
+  `agent-context-insights-overview_today_20261213-123851.pdf`.
 
-### KPI cards
+### Overview layout
 
-- **Sessions**: total sessions and archived count (when present).
-- **Tokens used**: total plus input/output split. Total includes reasoning and
-  cache read/write.
-- **Est. cost**: total estimated USD and the cost source (`harness`,
-  `estimated`, `mixed` or `unknown`).
-- **Cache hit**: `cache_read_tokens / (input_tokens + cache_read_tokens)` when
-  the denominator is nonzero; otherwise `n/a`. The formula is shown as a tooltip.
-- **Tool calls**: normalized tool_call events, plus shell command count.
-- **Active time**: sum of per-session `updated_at - started_at` (minutes), and
-  throughput in tok/s when timestamps exist (non-cache work tokens / active
-  seconds).
-
-### Charts and breakdowns
-
-- **Daily tokens**: bars for the range (last 400 days maximum in the API; the
-  dashboard shows the selected range), with cost in the tooltip.
-- **Token composition**: input, output, reasoning, cache read and cache write
-  shares.
-- **By harness / By project**: session counts, tokens and cost.
-- **Top tools / Top commands**: normalized names and command heads.
-- **Activity heatmap**: 365 days, intensity by sessions per day; hover for
-  sessions and tokens.
-
-### Overview v2
-
-The **Overview v2** tab is an alternative dashboard layout. It shares the same
-filter bar as the main Overview (range chips, harness, project and search; the
-Sort field is Overview-only), and shows the same topbar. The **Harness & Paths**
-panel at the bottom of the page merges the per-harness read-only source paths
-with their usage in the selected range (sessions, tokens and cost). Card widths
-in the KPI, donut and ranking grids are fixed (equal columns), so long model or
-project names are truncated with an ellipsis instead of stretching a card.
-
-- **KPI row**: Sessions, Tokens Used, Est. Cost ("N of M priced"), Cache Hit,
-  Tool Calls and Active Time.
-- **Chart & Activity**: daily tokens and estimated cost bars, plus the 365-day
-  activity heatmap.
+- **KPI row**: Sessions (incl. archived), Tokens Used (with turns), Est. Cost
+  ("N of M priced"), Cache Hit (across sessions with cache data), Tool Calls
+  (with total tool-run time) and Active Time (with model calls).
+- **Chart & Activity**: daily tokens and estimated cost bars for the selected
+  range, plus the 365-day activity heatmap (hover for sessions and tokens).
 - **Token Stats donut** uses the real token taxonomy collected from the
   harnesses — Input (system·user·context), Output (answers), Reasoning, Cache
   read and Cache write — not estimated message-level attribution.
@@ -368,11 +332,14 @@ project names are truncated with an ellipsis instead of stretching a card.
 - **Recent sessions**: the six most recently updated sessions as cards —
   harness badge, project, title, last-message preview, turns/steps, tokens,
   cost, tool/command counts and model.
+- **Harness & Paths**: merges the per-harness read-only source paths with
+  their usage in the selected range (sessions, tokens and cost). A missing
+  harness simply has no usage line and does not fail the dashboard.
 
-Switching any filter (range chips, dates, harness, project) shows an
-"Updating…" pill and dims the Overview v2 content until the fresh data
-arrives; background live-refreshes from SSE do not trigger it. The daily chart
-bars and the Activity heatmap both stretch to fill their cards' heights.
+Card widths in the KPI, donut and ranking grids are fixed (equal columns), so
+long model or project names are truncated with an ellipsis instead of
+stretching a card. The daily chart bars and the Activity heatmap stretch to
+fill their cards' heights.
 
 Schema version 2: on the first start after upgrading, existing ingest cursors
 are dropped once and every source is re-parsed (idempotent) so past skill
@@ -380,17 +347,11 @@ invocations are backfilled into the new events.
 
 ### Sessions
 
-- **Recent sessions** cards show title/harness badge/project, last update,
-  turns/steps, total tokens, cost, tool/command counts, model and a preview of
-  the last message.
-- **All sessions** is a searchable/sortable/paginated table with the same
-  metrics.
-
-### Harness status
-
-Each card shows whether the harness was found, its resolved path, enabled
-state, last sync, session/event/file counts and any last error. A missing
-harness is normal (`offline` / `not installed`); it does not fail the dashboard.
+The **Recent sessions** panel shows the six most recently updated sessions as
+cards with title/harness badge/project, last update, turns/steps, tokens, cost,
+tool/command counts, model and a preview of the last message. (The former
+searchable session table was removed together with the old Overview layout;
+the `/api/sessions` endpoint remains available for scripts.)
 
 ### Live updates
 

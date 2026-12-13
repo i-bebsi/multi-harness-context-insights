@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Session, HARNESS_LABEL, fmtInt, fmtTokens, fmtCost, fmtPrice, fmtPct, fmtDate, rangeQuery, rangeLabel, relTime } from './format'
+import { Session, fmtInt, fmtPrice, rangeQuery, rangeLabel } from './format'
 import OverviewV2 from './OverviewV2'
 import SessionCard from './SessionCard'
 
@@ -93,7 +93,6 @@ type UsedModel = {
   source: string
 }
 
-const shortDate = (iso: string) => iso.slice(5)
 
 type Theme = 'light' | 'dark'
 
@@ -108,43 +107,6 @@ function rangePart(range: string, from: string, to: string): string {
 
 function timestampStamp(d = new Date()): string {
   return `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`
-}
-
-function Bar({ label, value, total, color }: { label: string; value: number; total: number; color: string }) {
-  const pct = total > 0 ? Math.max(1, (value / total) * 100) : 0
-  return (
-    <div className="bar-row">
-      <div className="bar-head">
-        <span>{label}</span>
-        <span>
-          {fmtTokens(value)} · {fmtPct(value / total)}
-        </span>
-      </div>
-      <div className="bar-track">
-        <div className="bar-fill" style={{ width: `${pct}%`, background: color }} />
-      </div>
-    </div>
-  )
-}
-
-function List({ title, rows }: { title: string; rows: { name: string; count: number }[] }) {
-  return (
-    <div className="panel">
-      <h2>{title}</h2>
-      {rows.length === 0 ? (
-        <p className="muted">No data in this range.</p>
-      ) : (
-        <ul className="rank-list">
-          {rows.map((r) => (
-            <li key={r.name}>
-              <span>{r.name}</span>
-              <strong>{r.count}</strong>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  )
 }
 
 function PricingView({ table, loading, error, onRetry, uploading, onUploadFile }: {
@@ -268,8 +230,6 @@ function PricingView({ table, loading, error, onRetry, uploading, onUploadFile }
 
 export default function App() {
   const [overview, setOverview] = useState<Overview | null>(null)
-  const [sessions, setSessions] = useState<Session[]>([])
-  const [total, setTotal] = useState(0)
   const [adapters, setAdapters] = useState<Adapter[]>([])
   const [range, setRange] = useState('today')
   const [from, setFrom] = useState('')
@@ -277,13 +237,11 @@ export default function App() {
   const [harness, setHarness] = useState('all')
   const [project, setProject] = useState('all')
   const [q, setQ] = useState('')
-  const [sort, setSort] = useState('updated_at')
-  const [offset, setOffset] = useState(0)
   const [tick, setTick] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [live, setLive] = useState(false)
-  const [view, setView] = useState<'overview' | 'overview-v2' | 'pricing'>('overview')
+  const [view, setView] = useState<'overview' | 'pricing'>('overview')
   const [pricing, setPricing] = useState<PricingTable | null>(null)
   const [pricingLoading, setPricingLoading] = useState(false)
   const [pricingError, setPricingError] = useState('')
@@ -297,7 +255,6 @@ export default function App() {
   })
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState('')
-  const overviewRef = useRef<HTMLDivElement>(null)
   const overviewV2Ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -327,22 +284,13 @@ export default function App() {
         if (!r.ok) throw new Error(`overview: HTTP ${r.status}`)
         return r.json() as Promise<Overview>
       }),
-      fetch(
-        'api/sessions?' + base + '&limit=50&offset=' + offset + '&sort=' + encodeURIComponent(sort),
-        { signal: controller.signal },
-      ).then((r) => {
-        if (!r.ok) throw new Error(`sessions: HTTP ${r.status}`)
-        return r.json() as Promise<{ items: Session[]; total: number }>
-      }),
       fetch('api/adapters/status', { signal: controller.signal }).then((r) => {
         if (!r.ok) throw new Error(`adapters: HTTP ${r.status}`)
         return r.json() as Promise<{ adapters: Adapter[] }>
       }),
     ])
-      .then(([o, s, a]) => {
+      .then(([o, a]) => {
         setOverview(o)
-        setSessions(s.items)
-        setTotal(s.total)
         setAdapters(a.adapters)
         setError('')
         setLoading(false)
@@ -355,7 +303,7 @@ export default function App() {
       })
 
     return () => controller.abort()
-  }, [range, from, to, harness, project, q, sort, offset, tick])
+  }, [range, from, to, harness, project, q, tick])
 
   useEffect(() => {
     const es = new EventSource('api/events')
@@ -425,101 +373,13 @@ export default function App() {
 
   const change = (setter: (v: string) => void, value: string) => {
     setter(value)
-    setOffset(0)
   }
 
   const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))
 
-  async function exportOverviewPdf() {
-    const element = overviewRef.current
-    if (!element || exporting) return
-    setExporting(true)
-    setExportError('')
-    const previousTheme = document.documentElement.dataset.theme
-    // Produce a print-friendly light PDF even when the dashboard is dark.
-    document.documentElement.dataset.theme = 'light'
-    // Give the browser one frame/paint to apply the light palette before
-    // snapshotting. A timeout keeps exports working in background tabs, where
-    // requestAnimationFrame may not fire.
-    await new Promise((resolve) => setTimeout(resolve, 150))
-    try {
-      const [{ default: jsPDF }, { default: html2canvas }] = await Promise.all([
-        import('jspdf'),
-        import('html2canvas'),
-      ])
-      const canvas = await html2canvas(element, {
-        scale: 2,
-        useCORS: true,
-        backgroundColor: '#ffffff',
-        logging: false,
-      })
-      const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true })
-      const margin = 12
-      const headerHeight = 24
-      const footerHeight = 10
-      const pageWidth = pdf.internal.pageSize.getWidth()
-      const pageHeight = pdf.internal.pageSize.getHeight()
-      const contentWidth = pageWidth - margin * 2
-      const contentHeight = pageHeight - margin * 2 - headerHeight - footerHeight
-      const imgWidth = contentWidth
-      const imgHeight = canvas.height * (imgWidth / canvas.width)
-      const pxPerMm = canvas.width / imgWidth
-      const filters: string[] = []
-      if (harness !== 'all') filters.push(`harness: ${harness}`)
-      if (project !== 'all') filters.push(`project: ${project}`)
-      if (q) filters.push(`query: ${q}`)
-
-      pdf.setFillColor(255, 255, 255)
-      pdf.rect(0, 0, pageWidth, pageHeight, 'F')
-      pdf.setTextColor(15, 23, 42)
-      pdf.setFontSize(18)
-      pdf.text('Agent Context Insights — Overview', margin, 16)
-      pdf.setFontSize(9)
-      pdf.setTextColor(71, 85, 105)
-      const filterText = filters.length ? ` · Filters: ${filters.join(' · ')}` : ''
-      pdf.text(
-        `Range: ${rangeLabel(range, from, to)}${filterText} · Generated: ${new Date().toLocaleString()}`,
-        margin,
-        21,
-      )
-
-      let offsetMm = 0
-      let remaining = imgHeight
-      let page = 0
-      while (remaining > 0) {
-        if (page > 0) pdf.addPage()
-        const sliceHeight = Math.min(contentHeight, remaining)
-        const sourceY = Math.floor(offsetMm * pxPerMm)
-        const sourceHeight = Math.max(1, Math.ceil(sliceHeight * pxPerMm))
-        const slice = document.createElement('canvas')
-        slice.width = canvas.width
-        slice.height = sourceHeight
-        const ctx = slice.getContext('2d')
-        if (!ctx) throw new Error('Could not read the rendered overview')
-        ctx.drawImage(canvas, 0, sourceY, canvas.width, sourceHeight, 0, 0, canvas.width, sourceHeight)
-        pdf.addImage(slice.toDataURL('image/jpeg', 0.95), 'JPEG', margin, headerHeight, imgWidth, sliceHeight)
-        pdf.setFontSize(8)
-        pdf.setTextColor(100, 116, 139)
-        pdf.text(`Page ${page + 1}`, pageWidth - margin - 20, pageHeight - 6)
-        page += 1
-        offsetMm += sliceHeight
-        remaining -= sliceHeight
-      }
-
-      pdf.save(
-        `agent-context-insights-overview_${rangePart(range, from, to)}_${timestampStamp()}.pdf`,
-      )
-    } catch (err) {
-      setExportError(err instanceof Error ? err.message : 'Could not create the PDF')
-    } finally {
-      document.documentElement.dataset.theme = previousTheme || theme
-      setExporting(false)
-    }
-  }
-
-  // Export Overview v2 as a single A4-landscape page: the whole dashboard is
+  // Export the Overview dashboard as a single A4-landscape page: it is
   // captured once and scaled (contain, centered) to fit one page.
-  async function exportOverviewV2Pdf() {
+  async function exportOverviewPdf() {
     const element = overviewV2Ref.current
     if (!element || exporting) return
     setExporting(true)
@@ -563,7 +423,7 @@ export default function App() {
 
       pdf.setTextColor(15, 23, 42)
       pdf.setFontSize(16)
-      pdf.text('Agent Context Insights — Overview v2', imgX, 14)
+      pdf.text('Agent Context Insights — Overview', imgX, 14)
       pdf.setFontSize(9)
       pdf.setTextColor(71, 85, 105)
       const filters: string[] = []
@@ -587,7 +447,7 @@ export default function App() {
       )
 
       pdf.save(
-        `agent-context-insights-overview-v2_${rangePart(range, from, to)}_${timestampStamp()}.pdf`,
+        `agent-context-insights-overview_${rangePart(range, from, to)}_${timestampStamp()}.pdf`,
       )
     } catch (err) {
       setExportError(err instanceof Error ? err.message : 'Could not create the PDF')
@@ -596,14 +456,6 @@ export default function App() {
       setExporting(false)
     }
   }
-
-  const k = overview?.kpis
-  const ts = overview?.token_stats
-  const tokenTotal = ts
-    ? ts.input_tokens + ts.output_tokens + ts.reasoning_tokens + ts.cache_read_tokens + ts.cache_write_tokens
-    : 0
-  const byHarness = overview?.by_harness ?? []
-  const byProject = overview?.by_project ?? []
 
   return (
     <div className="app">
@@ -615,7 +467,6 @@ export default function App() {
         <div className="topbar-right">
           <div className="view-switch" role="group" aria-label="View">
             <button className={view === 'overview' ? 'active' : ''} onClick={() => setView('overview')}>Overview</button>
-            <button className={view === 'overview-v2' ? 'active' : ''} onClick={() => setView('overview-v2')}>Overview v2</button>
             <button className={view === 'pricing' ? 'active' : ''} onClick={() => setView('pricing')}>Pricing</button>
           </div>
           <span className={`live-pill ${live ? 'on' : ''}`}>{live ? 'Live' : 'Polling'}</span>
@@ -623,15 +474,6 @@ export default function App() {
             <button
               className="btn-small export-button"
               onClick={exportOverviewPdf}
-              disabled={exporting || loading || !overview}
-            >
-              {exporting ? 'Preparing PDF…' : 'Export PDF'}
-            </button>
-          )}
-          {view === 'overview-v2' && (
-            <button
-              className="btn-small export-button"
-              onClick={exportOverviewV2Pdf}
               disabled={exporting}
             >
               {exporting ? 'Preparing PDF…' : 'Export PDF'}
@@ -708,17 +550,6 @@ export default function App() {
             onChange={(e) => change(setQ, e.target.value)}
           />
         </label>
-        {view !== 'overview-v2' && (
-          <label className="field">
-            Sort
-            <select value={sort} onChange={(e) => change(setSort, e.target.value)}>
-              <option value="updated_at">Last updated</option>
-              <option value="started_at">Started</option>
-              <option value="total_tokens">Tokens</option>
-              <option value="title">Title</option>
-            </select>
-          </label>
-        )}
       </section>
       )}
 
@@ -731,7 +562,7 @@ export default function App() {
           uploading={pricingUploading}
           onUploadFile={uploadPricingFile}
         />
-      ) : view === 'overview-v2' ? (
+      ) : (
         <OverviewV2
           range={range}
           from={from}
@@ -742,285 +573,6 @@ export default function App() {
           adapters={adapters}
           exportRef={overviewV2Ref}
         />
-      ) : (
-        <>
-          {loading && !overview && <div className="loading">Loading…</div>}
-          {k && (
-            <div ref={overviewRef}>
-          <section className="kpi-grid">
-            <div className="kpi">
-              <span className="kpi-label">Sessions</span>
-              <strong>{fmtInt(k.sessions)}</strong>
-              <span className="kpi-sub">
-                {k.archived_sessions > 0 ? `${fmtInt(k.archived_sessions)} archived` : 'no archived sessions'}
-              </span>
-            </div>
-            <div className="kpi">
-              <span className="kpi-label">Tokens used</span>
-              <strong>{fmtTokens(k.total_tokens)}</strong>
-              <span className="kpi-sub">
-                {fmtTokens(k.input_tokens)} in · {fmtTokens(k.output_tokens)} out
-              </span>
-            </div>
-            <div className="kpi">
-              <span className="kpi-label">Est. cost</span>
-              <strong>{fmtCost(k.est_cost_usd)}</strong>
-              <span className="kpi-sub">
-                source: <code>{k.cost_source}</code>
-              </span>
-            </div>
-            <div className="kpi">
-              <span className="kpi-label">Cache hit</span>
-              <strong>{k.cache_hit_available ? fmtPct(k.cache_hit_pct) : 'n/a'}</strong>
-              <span className="kpi-sub" title={k.cache_hit_formula}>
-                {k.cache_hit_formula}
-              </span>
-            </div>
-            <div className="kpi">
-              <span className="kpi-label">Tool calls</span>
-              <strong>{fmtInt(k.tool_calls)}</strong>
-              <span className="kpi-sub">{fmtInt(k.commands)} shell commands</span>
-            </div>
-            <div className="kpi">
-              <span className="kpi-label">Active time</span>
-              <strong>{k.active_minutes.toFixed(1)}m</strong>
-              <span className="kpi-sub">
-                {k.throughput_available ? `${Math.round(k.throughput_tps).toLocaleString('en-US')} tok/s` : 'throughput unavailable'}
-              </span>
-            </div>
-          </section>
-
-          <section className="grid two">
-            <div className="panel">
-              <div className="panel-head">
-                <h2>Daily tokens</h2>
-                <span className="muted">{overview.daily.length} days</span>
-              </div>
-              {overview.daily.length === 0 ? (
-                <p className="muted">No activity in this range.</p>
-              ) : (
-                <div className="chart">
-                  {overview.daily.map((d) => (
-                    <div
-                      className="bar-col"
-                      key={d.date}
-                      title={`${d.date}: ${fmtTokens(d.tokens)} tokens, ${fmtCost(d.cost)}`}
-                    >
-                      <div className="bar-track">
-                        <div
-                          className="bar"
-                          style={{
-                            height: `${Math.max(2, (d.tokens / Math.max(1, ...overview.daily.map((x) => x.tokens))) * 100)}%`,
-                          }}
-                        />
-                      </div>
-                      <span className="bar-label">{shortDate(d.date)}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="panel">
-              <div className="panel-head">
-                <h2>Token composition</h2>
-                <span className="muted">{fmtTokens(tokenTotal)} total</span>
-              </div>
-              {ts && (
-                <div className="stack">
-                  <Bar label="Input" value={ts.input_tokens} total={tokenTotal} color="#38bdf8" />
-                  <Bar label="Output" value={ts.output_tokens} total={tokenTotal} color="#a78bfa" />
-                  <Bar label="Reasoning" value={ts.reasoning_tokens} total={tokenTotal} color="#f472b6" />
-                  <Bar label="Cache read" value={ts.cache_read_tokens} total={tokenTotal} color="#34d399" />
-                  <Bar label="Cache write" value={ts.cache_write_tokens} total={tokenTotal} color="#fbbf24" />
-                </div>
-              )}
-            </div>
-          </section>
-
-          <section className="grid two">
-            <div className="panel">
-              <div className="panel-head">
-                <h2>By harness</h2>
-              </div>
-              <ul className="split-list">
-                {byHarness.map((h) => (
-                  <li key={h.harness}>
-                    <span>{HARNESS_LABEL[h.harness] ?? h.harness}</span>
-                    <span>
-                      {fmtInt(h.sessions)} sessions · {fmtTokens(h.tokens)} tok · {fmtCost(h.cost_usd)}
-                    </span>
-                  </li>
-                ))}
-                {byHarness.length === 0 && <li className="muted">No data.</li>}
-              </ul>
-            </div>
-            <div className="panel">
-              <div className="panel-head">
-                <h2>By project</h2>
-              </div>
-              <ul className="split-list">
-                {byProject.map((p) => (
-                  <li key={p.project}>
-                    <span>{p.project || '(no project)'}</span>
-                    <span>
-                      {fmtInt(p.sessions)} sessions · {fmtTokens(p.tokens)} tok · {fmtCost(p.cost_usd)}
-                    </span>
-                  </li>
-                ))}
-                {byProject.length === 0 && <li className="muted">No data.</li>}
-              </ul>
-            </div>
-          </section>
-
-          <section className="grid two">
-            <List title="Top tools" rows={overview.top_tools ?? []} />
-            <List title="Top commands" rows={overview.top_commands ?? []} />
-          </section>
-
-          <section className="panel">
-            <div className="panel-head">
-              <h2>Activity heatmap</h2>
-              <span className="muted">last 365 days · sessions per day</span>
-            </div>
-            <div className="heatmap">
-              {overview.heatmap.map((d) => (
-                <span
-                  key={d.date}
-                  className={`heat level-${d.level}`}
-                  title={`${d.date}: ${d.sessions} sessions, ${fmtTokens(d.tokens)} tokens`}
-                />
-              ))}
-            </div>
-          </section>
-
-          <section className="panel">
-            <div className="panel-head">
-              <h2>Recent sessions</h2>
-              <span className="muted">{overview.recent_sessions.length} shown</span>
-            </div>
-            <div className="session-grid">
-              {overview.recent_sessions.map((s) => (
-                <SessionCard key={s.id} s={s} />
-              ))}
-            </div>
-          </section>
-
-          <section className="panel">
-            <div className="panel-head">
-              <h2>All sessions</h2>
-              <span className="muted">
-                {fmtInt(total)} total · showing {fmtInt(offset + 1)}–{fmtInt(offset + sessions.length)}
-              </span>
-            </div>
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Session</th>
-                    <th>Harness</th>
-                    <th>Project</th>
-                    <th>Updated</th>
-                    <th className="num">Turns / steps</th>
-                    <th className="num">Tokens</th>
-                    <th className="num">Cost</th>
-                    <th className="num">Tools / cmds</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {sessions.map((s) => (
-                    <tr key={s.id}>
-                      <td>
-                        <strong>{s.title || s.external_session_id}</strong>
-                        <span className="cell-preview">{s.last_message_preview || '—'}</span>
-                      </td>
-                      <td>
-                        <span className={`badge ${s.harness}`}>{HARNESS_LABEL[s.harness] ?? s.harness}</span>
-                      </td>
-                      <td>{s.project_name || '—'}</td>
-                      <td>{fmtDate(s.updated_at)}</td>
-                      <td className="num">
-                        {s.turns_count} / {s.steps_count}
-                      </td>
-                      <td className="num">{fmtTokens(s.total_tokens)}</td>
-                      <td className="num">{fmtCost(s.est_cost_usd)}</td>
-                      <td className="num">
-                        {s.tool_calls} / {s.commands}
-                      </td>
-                    </tr>
-                  ))}
-                  {sessions.length === 0 && (
-                    <tr>
-                      <td colSpan={8} className="muted">
-                        No sessions match this filter.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-            <div className="pager">
-              <button disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 50))}>
-                Previous
-              </button>
-              <span>
-                Page {Math.floor(offset / 50) + 1} of {Math.max(1, Math.ceil(total / 50))}
-              </span>
-              <button disabled={offset + sessions.length >= total} onClick={() => setOffset(offset + 50)}>
-                Next
-              </button>
-            </div>
-          </section>
-
-          <section className="panel">
-            <div className="panel-head">
-              <h2>Harness status</h2>
-              <span className="muted">read-only sources</span>
-            </div>
-            <div className="adapter-grid">
-              {adapters.map((a) => (
-                <article className={`adapter ${a.found ? 'ok' : 'offline'}`} key={a.name}>
-                  <div className="adapter-head">
-                    <span className={`dot ${a.found ? 'on' : ''}`} />
-                    <strong>{a.label}</strong>
-                    <span className="spacer" />
-                    {a.enabled ? <span className="tiny ok-text">enabled</span> : <span className="tiny">disabled</span>}
-                  </div>
-                  <p className="mono">{a.found ? a.path || 'path configured' : 'not installed or path not found'}</p>
-                  <dl>
-                    <div>
-                      <dt>Last sync</dt>
-                      <dd>{a.last_sync ? fmtDate(a.last_sync) : 'never'}</dd>
-                    </div>
-                    <div>
-                      <dt>Sessions</dt>
-                      <dd>{fmtInt(a.sessions)}</dd>
-                    </div>
-                    <div>
-                      <dt>Events</dt>
-                      <dd>{fmtInt(a.events)}</dd>
-                    </div>
-                    <div>
-                      <dt>Files</dt>
-                      <dd>{fmtInt(a.files)}</dd>
-                    </div>
-                  </dl>
-                  {a.last_error && <p className="error small">{a.last_error}</p>}
-                  {a.detail && !a.last_error && <p className="muted small">{a.detail}</p>}
-                </article>
-              ))}
-            </div>
-          </section>
-
-          <footer className="footer">
-            <p>
-              Costs marked <code>estimated</code> are calculated from the local pricing table; harness-provided
-              costs take precedence. Harness databases are opened read-only and are never modified.
-            </p>
-          </footer>
-            </div>
-          )}
-        </>
       )}
     </div>
   )
