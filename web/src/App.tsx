@@ -1,31 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { fmtInt, fmtTokens, fmtCost, fmtPrice, fmtPct, fmtDate, rangeQuery, rangeLabel } from './format'
+import { Session, HARNESS_LABEL, fmtInt, fmtTokens, fmtCost, fmtPrice, fmtPct, fmtDate, rangeQuery, rangeLabel, relTime } from './format'
 import OverviewV2 from './OverviewV2'
-
-type Session = {
-  id: string
-  harness: string
-  external_session_id: string
-  project_name: string
-  title: string
-  model: string
-  started_at: number
-  updated_at: number
-  turns_count: number
-  steps_count: number
-  input_tokens: number
-  output_tokens: number
-  reasoning_tokens: number
-  cache_read_tokens: number
-  cache_write_tokens: number
-  total_tokens: number
-  est_cost_usd: number
-  cost_source: string
-  last_message_preview: string
-  archived: boolean
-  tool_calls: number
-  commands: number
-}
+import SessionCard from './SessionCard'
 
 type Overview = {
   kpis: {
@@ -117,12 +93,6 @@ type UsedModel = {
   source: string
 }
 
-const HARNESS_LABEL: Record<string, string> = {
-  hermes: 'Hermes',
-  opencode: 'OpenCode',
-  'claude-code': 'Claude Code',
-}
-
 const shortDate = (iso: string) => iso.slice(5)
 
 type Theme = 'light' | 'dark'
@@ -138,14 +108,6 @@ function rangePart(range: string, from: string, to: string): string {
 
 function timestampStamp(d = new Date()): string {
   return `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`
-}
-
-function relTime(ts: number) {
-  const diff = Math.max(0, Date.now() / 1000 - ts)
-  if (diff < 60) return 'just now'
-  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`
-  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`
-  return `${Math.floor(diff / 86400)}d ago`
 }
 
 function Bar({ label, value, total, color }: { label: string; value: number; total: number; color: string }) {
@@ -848,29 +810,7 @@ export default function App() {
             </div>
             <div className="session-grid">
               {overview.recent_sessions.map((s) => (
-                <article className="session-card" key={s.id}>
-                  <div className="card-top">
-                    <span className={`badge ${s.harness}`}>{HARNESS_LABEL[s.harness] ?? s.harness}</span>
-                    <span className="project">{s.project_name || 'no project'}</span>
-                  </div>
-                  <h3>{s.title || s.external_session_id}</h3>
-                  <p className="preview">{s.last_message_preview || 'No message preview.'}</p>
-                  <div className="meta">
-                    <span>{relTime(s.updated_at)}</span>
-                    <span>
-                      {s.turns_count} turns · {s.steps_count} steps
-                    </span>
-                  </div>
-                  <div className="card-stats">
-                    <span>{fmtTokens(s.total_tokens)} tokens</span>
-                    <span>{fmtCost(s.est_cost_usd)}</span>
-                  </div>
-                  <div className="card-foot">
-                    <span>{s.tool_calls} tools</span>
-                    <span>{s.commands} commands</span>
-                    <code>{s.model || 'unknown model'}</code>
-                  </div>
-                </article>
+                <SessionCard key={s.id} s={s} />
               ))}
             </div>
           </section>

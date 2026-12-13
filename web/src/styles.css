@@ -908,6 +908,7 @@ tr:last-child td {
 .legend-label { color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v2-lists { display: grid; gap: 14px; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 14px; }
 .v2-lists > .panel { min-width: 0; }
+.v2-extras { display: grid; gap: 14px; margin-bottom: 14px; }
 @media (max-width: 1100px) { .v2-lists { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 700px) { .v2-lists { grid-template-columns: minmax(0, 1fr); } }
 .rank-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }

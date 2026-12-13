@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import Donut, { DonutSegment } from './Donut'
-import { fmtInt, fmtTokens, fmtCost2, fmtPct, fmtDuration, rangeQuery, rangeLabel } from './format'
+import SessionCard from './SessionCard'
+import { Session, HARNESS_LABEL, fmtInt, fmtTokens, fmtCost2, fmtPct, fmtDuration, rangeQuery, rangeLabel } from './format'
 
 type Daily = { date: string; sessions: number; tokens: number; cost: number; tool_calls: number; commands: number }
 type HeatCell = { date: string; sessions: number; tokens: number; level: number }
 type GroupStat = { harness?: string; project?: string; sessions: number; tokens: number; cost_usd: number }
 type CountStat = { name: string; count: number }
+type SkillStat = { name: string; count: number; sessions: number }
 
 type OverviewV2Data = {
   version: string
@@ -51,6 +53,9 @@ type OverviewV2Data = {
   top_commands: CountStat[]
   tools_summary: { distinct: number; total: number }
   commands_summary: { distinct: number; total: number }
+  skills: SkillStat[]
+  skills_summary: { distinct: number; total: number }
+  recent_sessions: Session[]
 }
 
 type Adapter = {
@@ -201,6 +206,33 @@ export default function OverviewV2({
             sub={`${data?.commands_summary.distinct ?? 0} programs · ${fmtInt(data?.commands_summary.total ?? 0)}`}
             rows={(data?.top_commands ?? []).map((c) => ({ name: c.name, count: c.count }))}
           />
+        </section>
+
+        <section className="v2-extras">
+          <RankList
+            title="Skill Loaded"
+            sub={`${data?.skills_summary.distinct ?? 0} skills · ${fmtInt(data?.skills_summary.total ?? 0)} loads`}
+            rows={(data?.skills ?? []).map((s) => ({
+              name: s.name,
+              count: s.count,
+              detail: `loaded in ${fmtInt(s.sessions)} session${s.sessions === 1 ? '' : 's'}`,
+            }))}
+          />
+          <section className="panel">
+            <div className="panel-head">
+              <h2>Recent sessions</h2>
+              <span className="muted">{(data?.recent_sessions ?? []).length} shown</span>
+            </div>
+            {(data?.recent_sessions ?? []).length === 0 ? (
+              <p className="muted">No sessions in this range.</p>
+            ) : (
+              <div className="session-grid">
+                {(data?.recent_sessions ?? []).map((s) => (
+                  <SessionCard key={s.id} s={s} />
+                ))}
+              </div>
+            )}
+          </section>
         </section>
         </>
       )}
@@ -391,12 +423,6 @@ function RankList({ title, sub, rows }: {
       )}
     </div>
   )
-}
-
-const HARNESS_LABEL: Record<string, string> = {
-  hermes: 'Hermes',
-  opencode: 'OpenCode',
-  'claude-code': 'Claude Code',
 }
 
 function Kpi({ label, value, sub }: { label: string; value: string; sub: string }) {
