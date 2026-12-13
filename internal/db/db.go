@@ -5,9 +5,9 @@ package db
 import (
 	"database/sql"
 	"fmt"
-	"strings"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"agent-context-insights/internal/model"
@@ -20,7 +20,11 @@ type DB struct {
 	*sql.DB
 }
 
-const SchemaVersion = 1
+// SchemaVersion is stamped into PRAGMA user_version. Version 2 changed how
+// skill invocations are recorded (their own "skill" events carrying the skill
+// name), so databases older than 2 drop their ingest cursors and re-parse
+// every source on the next sync to backfill the new events.
+const SchemaVersion = 2
 
 var schema = []string{
 	`CREATE TABLE IF NOT EXISTS meta (
@@ -143,6 +147,16 @@ func Open(path string) (*DB, error) {
 	if err := conn.Ping(); err != nil {
 		conn.Close()
 		return nil, fmt.Errorf("ping insights db: %w", err)
+	}
+	var storedVersion int
+	if err := conn.QueryRow(`PRAGMA user_version`).Scan(&storedVersion); err == nil &&
+		storedVersion > 0 && storedVersion < SchemaVersion {
+		// Older schema: drop the ingest cursors so the next sync re-parses
+		// every source (idempotent) and backfills events added since.
+		if _, err := conn.Exec(`DELETE FROM ingest_cursors`); err != nil {
+			conn.Close()
+			return nil, fmt.Errorf("migrate cursors from v%d: %w", storedVersion, err)
+		}
 	}
 	for _, stmt := range schema {
 		if _, err := conn.Exec(stmt); err != nil {
@@ -323,18 +337,18 @@ func (d *DB) DeleteCursor(source string) error {
 // FileTotal is the per-file, per-session contribution used by the Claude Code
 // incremental reader so appended lines can be summed without re-reading history.
 type FileTotal struct {
-	SourceFile      string
-	SessionID       string
-	InputTokens     int
-	OutputTokens    int
-	ReasoningTokens int
-	CacheReadTokens int
+	SourceFile       string
+	SessionID        string
+	InputTokens      int
+	OutputTokens     int
+	ReasoningTokens  int
+	CacheReadTokens  int
 	CacheWriteTokens int
-	Turns           int
-	Steps           int
-	Preview         string
-	FirstTS         float64
-	LastTS          float64
+	Turns            int
+	Steps            int
+	Preview          string
+	FirstTS          float64
+	LastTS           float64
 }
 
 // AddFileTotal adds one parsed file's contribution to an existing aggregate.
