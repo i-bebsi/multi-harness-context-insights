@@ -101,6 +101,9 @@ export default function OverviewV2({
   const [showKeyInput, setShowKeyInput] = useState(false)
   const [keyInput, setKeyInput] = useState('')
 
+  const budgetPct = ll && ll.configured && ll.max_budget > 0 ? ll.spend / ll.max_budget : null
+  const budgetCls = budgetPct == null ? '' : budgetPct >= 0.9 ? 'budget-high' : budgetPct >= 0.7 ? 'budget-mid' : 'budget-low'
+
   useEffect(() => {
     const controller = new AbortController()
     const filterKey = `${range}|${from}|${to}|${harness}|${project}`
@@ -223,9 +226,12 @@ export default function OverviewV2({
             />
             <Kpi
               label="Actual Cost"
-              value={!ll ? '—' : ll.configured ? (ll.max_budget > 0 ? `$${fmtPrice(ll.spend)}/$${fmtPrice(ll.max_budget)}` : fmtCost2(ll.spend)) : 'not configured'}
+              value={!ll ? '—' : ll.configured ? (ll.max_budget > 0 ? (
+                <>{fmtCost2(ll.spend)}<span className="kpi-budget">/{fmtPrice(ll.max_budget)}</span></>
+              ) : fmtCost2(ll.spend)) : 'not configured'}
               valueClass={ll && !ll.configured ? 'kpi-sm' : undefined}
               sub={!ll ? 'AIGateway' : ll.error ? 'AIGateway: ' + ll.error : ll.configured ? (ll.max_budget > 0 ? `${fmtPct(ll.spend / ll.max_budget)} of budget` : 'AIGateway · key total') : 'set key via Alias Key'}
+              subClass={budgetPct != null ? budgetCls : undefined}
             />
             <Kpi
               label="Cache Hit"
@@ -540,12 +546,12 @@ function RankList({ title, sub, rows }: {
   )
 }
 
-function Kpi({ label, value, sub, valueClass, children }: { label: string; value: string; sub: string; valueClass?: string; children?: ReactNode }) {
+function Kpi({ label, value, sub, valueClass, subClass, children }: { label: string; value: ReactNode; sub: string; valueClass?: string; subClass?: string; children?: ReactNode }) {
   return (
     <div className="kpi v2-kpi">
       <span className="kpi-label">{label}</span>
       <strong className={valueClass}>{value}</strong>
-      <span className="kpi-sub">{sub}</span>
+      <span className={"kpi-sub" + (subClass ? " " + subClass : "")}>{sub}</span>
       {children}
     </div>
   )

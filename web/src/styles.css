@@ -386,6 +386,11 @@ select {
   letter-spacing: -0.01em;
 }
 
+.kpi-budget { font-size: 0.72rem; color: var(--muted); }
+.kpi-sub.budget-low { color: var(--good); }
+.kpi-sub.budget-mid { color: var(--warn); }
+.kpi-sub.budget-high { color: var(--bad); }
+
 .kpi-sub {
   font-size: 0.75rem;
   color: var(--muted);
