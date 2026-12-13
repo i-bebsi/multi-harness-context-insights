@@ -407,3 +407,22 @@ func TestAPIPricingCSVInvalid(t *testing.T) {
 		}
 	}
 }
+
+func TestAPIHealthIncludesVersion(t *testing.T) {
+	d := testutil.OpenDB(t)
+	cfg := testutil.ConfigWith(filepath.Join(t.TempDir(), "missing.db"), filepath.Join(t.TempDir(), "missing.db"), filepath.Join(t.TempDir(), "missing"))
+	reg := adapters.NewRegistry(cfg, pricing.DefaultPricing(), d)
+	h := NewAPI(d, reg, watcher.NewHub(), pricing.DefaultPricing(), filepath.Join(t.TempDir(), "pricing.json"))
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/health", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /api/health = %d", rec.Code)
+	}
+	var body map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if body["version"] != Version {
+		t.Errorf("health version = %v, want %q", body["version"], Version)
+	}
+}

@@ -24,6 +24,9 @@ import (
 //go:embed static/dist
 var webDist embed.FS
 
+// Version is the application version reported by /api/health and the CLI.
+const Version = "1.0.0"
+
 type Server struct {
 	db          *db.DB
 	reg         *adapters.Registry
@@ -1052,6 +1055,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":       true,
 		"time":     now,
+		"version":  Version,
 		"sessions": sessions,
 		"events":   events,
 		"adapters": len(s.reg.Order()),
