@@ -32,3 +32,14 @@ cross: build
 clean:
 	rm -f $(BIN)
 	rm -rf $(DIST)
+
+.PHONY: docker docker-run docker-down
+
+docker:            ## build the Docker image
+	docker build -t harness-insights:latest .
+
+docker-run:        ## run the container (mounts ./data, port 9120)
+	docker compose up -d
+
+docker-down:       ## stop & remove the container (volumes stay)
+	docker compose down

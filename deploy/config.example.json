@@ -1,0 +1,9 @@
+{
+  "port": 9120,
+  "db_path": "/data/insights.db",
+  "pricing_path": "/data/pricing.json",
+  "debounce_ms": 500,
+  "hermes": { "path": "", "enabled": true },
+  "opencode": { "path": "", "enabled": true },
+  "claude": { "path": "", "enabled": true }
+}
