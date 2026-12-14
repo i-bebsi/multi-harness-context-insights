@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"syscall"
 	"time"
+	_ "time/tzdata" // embed IANA tzdata so local-time output works without host TZ
 
 	"agent-context-insights/internal/adapters"
 	"agent-context-insights/internal/api"
