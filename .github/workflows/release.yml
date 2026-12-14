@@ -123,8 +123,16 @@ jobs:
             V="$(cat VERSION)"
           fi
           echo "version=$V" >> "$GITHUB_OUTPUT"
+      - name: Download release artifacts
+        # Download by name/pattern (not "all"): a stray "dockerbuild" artifact
+        # from the docker job is flaky to fetch and is not needed for the release.
+        uses: actions/download-artifact@v4
+        with:
+          name: binaries
+          path: artifacts/binaries
       - uses: actions/download-artifact@v4
         with:
+          pattern: harness-insights-desktop-*
           path: artifacts
       - name: Collect installer artifacts
         run: |
@@ -133,7 +141,7 @@ jobs:
           cp -r artifacts/binaries/* release/ 2>/dev/null || true
           # desktop installers (from reusable workflow)
           find artifacts -type f \( -name '*.dmg' -o -name '*.exe' \) -exec cp {} release/ \; 2>/dev/null || true
-          ls -la release
+          echo "=== release contents ==="; ls -la release
       - name: Extract changelog section for release notes
         run: |
           V="${{ steps.ver.outputs.version }}"
