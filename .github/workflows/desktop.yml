@@ -48,6 +48,38 @@ jobs:
         # build-engine.sh builds the Go engine (sidecar) + frontend before tauri build.
         run: cd desktop && npm ci && npm run build -- ${{ matrix.args }}
 
+      # --- Optional code-signing (PLACEHOLDER) ---
+      # These steps are skipped unless the corresponding secrets are configured, so
+      # the default build stays unsigned and still succeeds. To enable:
+      #   macOS:  secrets.MAC_CERT_P12 (base64), MAC_CERT_PASSWORD, MAC_APPLE_ID,
+      #           MAC_APPLE_TEAM_ID, MAC_APPLE_APP_PASSWORD
+      #   Windows: secrets.WIN_CERT_BASE64 (base64 .pfx), WIN_CERT_PASSWORD
+      # Sign AFTER bundling so the final installer/NSIS + .app are signed.
+      - name: Sign macOS (optional)
+        if: matrix.os == 'macos-latest' && secrets.MAC_CERT_P12 != ''
+        env:
+          MAC_CERT_P12: ${{ secrets.MAC_CERT_P12 }}
+          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          MAC_APPLE_ID: ${{ secrets.MAC_APPLE_ID }}
+          MAC_APPLE_TEAM_ID: ${{ secrets.MAC_APPLE_TEAM_ID }}
+          MAC_APPLE_APP_PASSWORD: ${{ secrets.MAC_APPLE_APP_PASSWORD }}
+        run: |
+          echo "Signing macOS bundle (placeholder - wire to real cert/notary here)"
+          # echo "$MAC_CERT_P12" | base64 --decode > /tmp/cert.p12
+          # security import /tmp/cert.p12 -k ~/Library/Keychains/login.keychain -P "$MAC_CERT_PASSWORD" -T /usr/bin/codesign
+          # codesign --force --deep --options runtime --sign "Developer ID Application" "Harness Insights.app"
+          # xcrun notarytool submit "Harness Insights_0.1.0_aarch64.dmg" --keychain-profile ac --wait
+
+      - name: Sign Windows (optional)
+        if: matrix.os == 'windows-latest' && secrets.WIN_CERT_BASE64 != ''
+        env:
+          WIN_CERT_BASE64: ${{ secrets.WIN_CERT_BASE64 }}
+          WIN_CERT_PASSWORD: ${{ secrets.WIN_CERT_PASSWORD }}
+        run: |
+          echo "Signing Windows installer (placeholder - wire to real cert/signtool here)"
+          # echo "$WIN_CERT_BASE64" | base64 -d > /tmp/cert.pfx
+          # signtool sign /fd sha256 /f /tmp/cert.pfx /p "$WIN_CERT_PASSWORD" "Harness Insights_0.1.0_x64-setup.exe"
+
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
