@@ -41,7 +41,7 @@ for ART in \
   SUB="${ART##*:}"
   echo "--- $NAME -> $OUT/$SUB"
   # Remove any previous extraction so gh can overwrite cleanly.
-  rm -rf "$OUT/$SUB"
+  rm -rf "${OUT:?}/${SUB:?}"
   if gh run download "$RUN_ID" --name "$NAME" --dir "$OUT/$SUB" >/dev/null 2>&1; then
     echo "    ok"
   else
