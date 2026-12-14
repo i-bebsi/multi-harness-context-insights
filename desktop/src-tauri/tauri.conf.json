@@ -10,13 +10,6 @@
     "frontendDist": "http://127.0.0.1:9120"
   },
   "app": {
-    "windows": [
-      {
-        "title": "Harness Insights",
-        "width": 1280,
-        "height": 860
-      }
-    ],
     "security": {
       "csp": null
     }
