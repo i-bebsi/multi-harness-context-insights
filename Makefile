@@ -33,7 +33,7 @@ clean:
 	rm -f $(BIN)
 	rm -rf $(DIST)
 
-.PHONY: lint docker docker-run docker-down
+.PHONY: lint smoke docker docker-run docker-down
 
 # Lint/format gate across all languages and the three build paths.
 # Requires Go, Node, Rust (cargo/rustfmt/clippy), and shellcheck on PATH.
@@ -47,6 +47,9 @@ lint:
 	echo "==> cargo clippy (-D warnings)"; (cd desktop/src-tauri && cargo clippy -- -D warnings) && echo "   clippy clean" && \
 	echo "==> web tsc --noEmit"; (cd web && npx tsc --noEmit) && echo "   tsc clean" && \
 	echo "==> lint clean"
+
+smoke:            ## smoke test per run mode (script + docker; desktop build-engine)
+	@bash scripts/smoke-test.sh
 
 docker:            ## build the Docker image
 	docker build -t harness-insights:latest .
