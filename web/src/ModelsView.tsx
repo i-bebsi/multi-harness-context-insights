@@ -59,7 +59,7 @@ export default function ModelsView() {
       <section className="panel">
         <div className="panel-head"><h2>Models</h2></div>
         <p className="muted small">
-          Enter your AIGateway API key to list the models it can access. Stored locally in your browser.
+          Enter your AIGateway (<code>http://10.30.103.19:4000/v1</code>) API key to list the models it can access. Stored locally in your browser.
         </p>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
           <input
