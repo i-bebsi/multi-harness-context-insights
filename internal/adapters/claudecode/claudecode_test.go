@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"agent-context-insights/internal/db"
 	"agent-context-insights/internal/adapters/normalize"
+	"agent-context-insights/internal/db"
 	"agent-context-insights/internal/pricing"
 	"agent-context-insights/internal/testutil"
 )
@@ -173,11 +173,11 @@ func TestClaudeNotFound(t *testing.T) {
 
 func TestCommandHeadAndToolNormalization(t *testing.T) {
 	tests := map[string]string{
-		"git status --short":           "git",
-		"sudo -E python3 - <<'EOF'":    "python3",
-		"/usr/bin/env node app.js":     "node",
-		"FOO=1 BAR=2 ls -la":           "ls",
-		"  grep -r foo .   ":           "grep",
+		"git status --short":        "git",
+		"sudo -E python3 - <<'EOF'": "python3",
+		"/usr/bin/env node app.js":  "node",
+		"FOO=1 BAR=2 ls -la":        "ls",
+		"  grep -r foo .   ":        "grep",
 	}
 	for in, want := range tests {
 		if got := normalize.CommandHead(in); got != want {

@@ -23,13 +23,13 @@ func (s Source) IsEnabled() bool { return s.Enabled == nil || *s.Enabled }
 
 // Config is the runtime configuration. JSON tags match config.json.
 type Config struct {
-	Port        int     `json:"port"`
-	DBPath      string  `json:"db_path"`
-	PricingPath string  `json:"pricing_path"`
-	Hermes      Source  `json:"hermes"`
-	OpenCode    Source  `json:"opencode"`
-	Claude      Source  `json:"claude"`
-	DebounceMS  int     `json:"debounce_ms"`
+	Port        int    `json:"port"`
+	DBPath      string `json:"db_path"`
+	PricingPath string `json:"pricing_path"`
+	Hermes      Source `json:"hermes"`
+	OpenCode    Source `json:"opencode"`
+	Claude      Source `json:"claude"`
+	DebounceMS  int    `json:"debounce_ms"`
 }
 
 const (

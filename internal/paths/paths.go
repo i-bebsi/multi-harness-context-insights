@@ -17,14 +17,14 @@ import (
 // struct (instead of reading os.Getenv directly) so resolution logic can be
 // unit-tested for every GOOS on any build host.
 type Env struct {
-	Home               string
-	LocalAppData       string
-	UserProfile        string
-	XDGDataHome        string
-	HermesHome         string
-	ClaudeConfigDir    string
-	OpenCodeDataHome   string
-	GOOS               string
+	Home             string
+	LocalAppData     string
+	UserProfile      string
+	XDGDataHome      string
+	HermesHome       string
+	ClaudeConfigDir  string
+	OpenCodeDataHome string
+	GOOS             string
 }
 
 // DetectEnv captures the current process environment.
@@ -131,7 +131,9 @@ func ResolveHermes(e Env, override string) []Candidate {
 // ResolveOpenCode returns opencode.db locations per PRD section 2.
 func ResolveOpenCode(e Env, override string) []Candidate {
 	var out []Candidate
-	add := func(path, source string) { out = append(out, Candidate{Path: path, Exists: pathExists(path), IsDir: false, Source: source}) }
+	add := func(path, source string) {
+		out = append(out, Candidate{Path: path, Exists: pathExists(path), IsDir: false, Source: source})
+	}
 	if override != "" {
 		if isFile(override) || strings.HasSuffix(strings.ToLower(override), ".db") {
 			add(override, "config")

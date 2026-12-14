@@ -33,9 +33,9 @@ func (a *Adapter) Resolve(override string) []paths.Candidate {
 }
 
 type messageRow struct {
-	Role      string
-	TS        float64
-	HasTokens bool
+	Role                                            string
+	TS                                              float64
+	HasTokens                                       bool
 	Input, Output, Reasoning, CacheRead, CacheWrite int
 }
 
@@ -152,7 +152,7 @@ func (a *Adapter) Sync(ctx context.Context, database *db.DB, p *pricing.Pricing,
 				State *struct {
 					Input  map[string]any `json:"input"`
 					Output string         `json:"output"`
-					Time *struct {
+					Time   *struct {
 						Start int64 `json:"start"`
 						End   int64 `json:"end"`
 					} `json:"time"`
@@ -260,24 +260,24 @@ func (a *Adapter) Sync(ctx context.Context, database *db.DB, p *pricing.Pricing,
 
 		preview := previews[sid]
 		s := model.Session{
-			ID:                "opencode:" + sid,
-			Harness:           "opencode",
-			ExternalSessionID: sid,
-			ProjectName:       project,
-			Title:             title,
-			Model:             modelID,
-			StartedAt:         started,
-			UpdatedAt:         updated,
-			TurnsCount:        turns,
-			StepsCount:        steps,
-			InputTokens:       input,
-			OutputTokens:      output,
-			ReasoningTokens:   reasoning,
-			CacheReadTokens:   cacheRead,
-			CacheWriteTokens:  cacheWrite,
-			TotalTokens:       input + output + reasoning + cacheRead + cacheWrite,
-			EstCostUSD:        cost,
-			CostSource:        source,
+			ID:                 "opencode:" + sid,
+			Harness:            "opencode",
+			ExternalSessionID:  sid,
+			ProjectName:        project,
+			Title:              title,
+			Model:              modelID,
+			StartedAt:          started,
+			UpdatedAt:          updated,
+			TurnsCount:         turns,
+			StepsCount:         steps,
+			InputTokens:        input,
+			OutputTokens:       output,
+			ReasoningTokens:    reasoning,
+			CacheReadTokens:    cacheRead,
+			CacheWriteTokens:   cacheWrite,
+			TotalTokens:        input + output + reasoning + cacheRead + cacheWrite,
+			EstCostUSD:         cost,
+			CostSource:         source,
 			LastMessagePreview: preview,
 		}
 		events := toolEvents[sid]
