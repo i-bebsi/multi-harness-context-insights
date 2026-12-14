@@ -48,8 +48,11 @@ lint:
 	echo "==> web tsc --noEmit"; (cd web && npx tsc --noEmit) && echo "   tsc clean" && \
 	echo "==> lint clean"
 
-smoke:            ## smoke test per run mode (script + docker; desktop build-engine)
+smoke:            ## smoke test per run mode (script + docker; desktop engine)
 	@bash scripts/smoke-test.sh
+
+changelog-check:  ## validate CHANGELOG has an entry for the current VERSION/tag
+	@bash scripts/changelog-check.sh
 
 docker:            ## build the Docker image
 	docker build -t harness-insights:latest .

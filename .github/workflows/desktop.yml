@@ -1,6 +1,7 @@
 name: Desktop build (macOS + Windows)
 
 on:
+  workflow_call:
   workflow_dispatch:
   push:
     branches: [feat/info-modal]
