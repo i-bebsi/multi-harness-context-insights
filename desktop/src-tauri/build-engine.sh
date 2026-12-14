@@ -9,10 +9,10 @@ set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
-echo "==> Building frontend (npm ci + build; writes internal/api/static/dist)"
-(cd web && npm ci && npm run build)
+echo "==> Building frontend (via canonical build-app.sh --frontend-only)"
+"$ROOT/scripts/build-app.sh" --frontend-only
 
-echo "==> Building Go engine (CGO_ENABLED=0, static)"
+echo "==> Building Go engine sidecar (CGO_ENABLED=0, -trimpath -ldflags='-s -w')"
 mkdir -p binary_work desktop/src-tauri/binaries
 # remove stale sidecars from prior builds so only the current triple remains
 rm -f desktop/src-tauri/binaries/auditd*
