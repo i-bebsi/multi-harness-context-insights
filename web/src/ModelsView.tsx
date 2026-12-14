@@ -61,10 +61,11 @@ export default function ModelsView() {
         <p className="muted small">
           Enter your AIGateway API key to list the models it can access. Stored locally in your browser.
         </p>
-        <div className="modal-actions" style={{ marginTop: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
           <input
             type="password"
             placeholder="sk-…"
+            style={{ width: 260, boxSizing: 'border-box' }}
             value={keyInput}
             onChange={(e) => setKeyInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') saveKey() }}
