@@ -240,7 +240,7 @@ export default function OverviewV2({
             <Kpi
               label="Actual Cost"
               value={!ll ? '—' : ll.error ? '-' : ll.configured ? (ll.max_budget > 0 ? (
-                <>{fmtCost2(ll.spend)}<span className="kpi-budget">/{fmtPrice(ll.max_budget)}</span></>
+                <>{fmtCost2(ll.spend)}<span className="kpi-budget">/{'$' + fmtPrice(ll.max_budget)}</span></>
               ) : fmtCost2(ll.spend)) : 'not configured'}
               valueClass={ll && !ll.error && !ll.configured ? 'kpi-sm' : undefined}
               sub={!ll ? 'AIGateway' : ll.error ? '' : ll.configured ? (ll.max_budget > 0 ? `${fmtPct(ll.spend / ll.max_budget)} of budget` : 'AIGateway · key total') : 'set key via Alias Key'}
