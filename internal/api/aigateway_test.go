@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 )
 
@@ -114,5 +115,68 @@ func TestHandleAIGatewayStatusKeySet(t *testing.T) {
 	}
 	if out.Alias != "my-alias" {
 		t.Errorf("alias=%q want my-alias", out.Alias)
+	}
+}
+
+// fakeAIGatewayModels serves GET /v1/models with the given body/status,
+// pointing aigatewayBase at it, like fakeAIGateway does for /key/info.
+func fakeAIGatewayModels(t *testing.T, body string, status int) {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/models" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		w.Write([]byte(body))
+	}))
+	t.Cleanup(srv.Close)
+	old := aigatewayBase
+	aigatewayBase = srv.URL
+	t.Cleanup(func() { aigatewayBase = old })
+}
+
+func TestAIGatewayModelsList(t *testing.T) {
+	cases := []struct {
+		name string
+		body string
+		want []string
+	}{
+		{"openai shape", `{"object":"list","data":[{"id":"gpt-4o","object":"model"},{"id":"claude-opus"}]}`, []string{"claude-opus", "gpt-4o"}},
+		{"empty", `{"object":"list","data":[]}`, []string{}},
+		{"dedupe and blank skipped", `{"data":[{"id":"a"},{"id":"a"},{"id":""}]}`, []string{"a"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			fakeAIGatewayModels(t, c.body, http.StatusOK)
+			got, err := aigatewayModelsList(context.Background(), "sk-test")
+			if err != nil {
+				t.Fatalf("aigatewayModelsList: %v", err)
+			}
+			if !reflect.DeepEqual(got, c.want) {
+				t.Errorf("got %v want %v", got, c.want)
+			}
+		})
+	}
+}
+
+func TestHandleAIGatewayModelsNoKey(t *testing.T) {
+	s := &Server{}
+	req := httptest.NewRequest(http.MethodGet, "/api/aigateway/models", nil)
+	rec := httptest.NewRecorder()
+	s.handleAIGatewayModels(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status=%d want 200", rec.Code)
+	}
+	var out aigatewayModels
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if out.Configured {
+		t.Error("configured=true want false when no key")
+	}
+	if out.Models == nil {
+		t.Error("models is nil; want empty non-nil []")
 	}
 }

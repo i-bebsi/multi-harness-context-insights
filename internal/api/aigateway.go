@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"sort"
 	"strings"
 )
 
@@ -106,4 +107,73 @@ func firstNonEmpty(vals ...string) string {
 		}
 	}
 	return ""
+}
+
+type aigatewayModels struct {
+	Configured bool     `json:"configured"`
+	Models     []string `json:"models"`
+	Error      string   `json:"error,omitempty"`
+}
+
+// handleAIGatewayModels is a CORS-free relay to the AIGateway /v1/models endpoint
+// (OpenAI-compatible). The browser sends the stored key as an Authorization Bearer
+// header; it is never persisted server-side. Returns the model ids the key can
+// access, deduped and sorted.
+func (s *Server) handleAIGatewayModels(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", http.MethodGet)
+		writeErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	key := strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
+	if key == "" {
+		writeJSON(w, http.StatusOK, aigatewayModels{Configured: false, Models: []string{}})
+		return
+	}
+	models, err := aigatewayModelsList(r.Context(), key)
+	out := aigatewayModels{Configured: true, Models: models}
+	if err != nil {
+		out.Error = err.Error()
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// aigatewayModelsList fetches GET /v1/models for the given key and returns the
+// model ids it can access, deduped and sorted. Handles the OpenAI-compatible
+// response shape {object, data:[{id,...}]}.
+func aigatewayModelsList(ctx context.Context, key string) ([]string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, aigatewayBase+"/v1/models", nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+key)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("aigateway models HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+	}
+	var out struct {
+		Data []struct {
+			ID string `json:"id"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(body, &out); err != nil {
+		return nil, err
+	}
+	seen := make(map[string]bool, len(out.Data))
+	models := make([]string, 0, len(out.Data))
+	for _, m := range out.Data {
+		id := strings.TrimSpace(m.ID)
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		models = append(models, id)
+	}
+	sort.Strings(models)
+	return models, nil
 }
