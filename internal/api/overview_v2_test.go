@@ -172,6 +172,25 @@ func TestOverviewV2SkillsAndRecentSessions(t *testing.T) {
 	}
 }
 
+// queryGroups must return an empty, non-nil slice (JSON []) when the filter
+// matches no rows. A nil slice would marshal to "null" and crash the
+// frontend (e.g. Overview).length access (blank page on harness=opencode).
+func TestQueryGroupsEmptyNonNull(t *testing.T) {
+	d := testutil.OpenDB(t)
+	seedAPIData(t, d)
+	f := filt{harness: "opencode-that-does-not-exist", from: 0, to: 1700000000}
+	got, err := queryGroups(d, f, true, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == nil {
+		t.Fatal("queryGroups returned nil slice; want empty non-nil [] so JSON stays []")
+	}
+	if len(got) != 0 {
+		t.Fatalf("queryGroups = %d rows, want 0", len(got))
+	}
+}
+
 func TestOverviewV2Sections(t *testing.T) {
 	out := getV2(t, v2Handler(t))
 	daily := out["daily"].([]any)

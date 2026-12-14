@@ -721,7 +721,9 @@ func queryGroups(d *db.DB, f filt, project bool, limit int) ([]groupStat, error)
 		return nil, err
 	}
 	defer rows.Close()
-	var out []groupStat
+	// Always return an empty list (never JSON null) when there are no rows,
+	// so by_project/by_harness stay [] and the frontend .length never crashes.
+	out := make([]groupStat, 0, limit)
 	for rows.Next() {
 		var g groupStat
 		if project {
