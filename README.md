@@ -153,6 +153,35 @@ source app is running) and copies it to `./data/insights.db`, then restarts the
 container. Data is a static snapshot — run `sync.sh` whenever you want the
 dashboard to reflect newly ingested sessions.
 
+### Desktop app (Tauri, local-per-user)
+
+Kami rekomendasikan aplikasi desktop **Tauri** (bukan Electron) untuk paket standalone
+macOS & Windows, model **lokal-per-user**: tiap user menginstal app di laptopnya sendiri,
+dan app membaca data harness **di laptop itu sendiri** (Hermes/OpenCode/Claude) — jadi tiap
+user lihat data miliknya tanpa server dan tanpa upload. Ini menyelesaikan batasan browser
+yang tidak bisa membaca file lokal: data dibaca oleh proses **native** (binary Go), bukan
+oleh browser.
+
+Prasyarat: Node 20+, Go 1.26+, Rust toolchain (`rustup`), dan CLI Tauri.
+
+```bash
+cd desktop
+npm install
+npm run dev     # jendela desktop; app auto-spawn Go engine (sidecar) dan tampilkan dashboard
+```
+
+Build installer:
+```bash
+cd desktop
+npm run build   # menghasilkan .dmg (macOS) / .exe (NSIS, Windows) di
+                # desktop/src-tauri/target/release/bundle/
+```
+- Engine Go disediakan sebagai sidecar; data disimpan di app data dir
+  (mis. `~/Library/Application Support/com.harnessinsights.desktop/`).
+- Untuk develop di mesin yang juga menjalankan app lokal di `:9120`, set `ACI_PORT=9121`
+  dan sesuaikan `devUrl`/`frontendDist` di `desktop/src-tauri/tauri.conf.json`.
+- Build cross-platform (incl. Windows) diambil dari GitHub Actions (workflow `desktop.yml`).
+
 One-shot sync (no server):
 
 macOS / Linux:
