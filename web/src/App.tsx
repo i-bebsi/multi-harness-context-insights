@@ -245,7 +245,7 @@ export default function App() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [live, setLive] = useState(false)
-  const [view, setView] = useState<'overview' | 'pricing' | 'models'>('overview')
+  const [view, setView] = useState<'overview' | 'models'>('overview')
   const [pricing, setPricing] = useState<PricingTable | null>(null)
   const [pricingLoading, setPricingLoading] = useState(false)
   const [pricingError, setPricingError] = useState('')
@@ -318,7 +318,7 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (view !== 'pricing' || pricing) return
+    if (view !== 'models' || pricing) return
     const controller = new AbortController()
     setPricingLoading(true)
     fetch('api/pricing', { signal: controller.signal })
@@ -481,7 +481,6 @@ export default function App() {
           <div className="view-switch" role="group" aria-label="View">
             <button className={view === 'overview' ? 'active' : ''} onClick={() => setView('overview')}>Overview</button>
             <button className={view === 'models' ? 'active' : ''} onClick={() => setView('models')}>Models</button>
-            <button className={view === 'pricing' ? 'active' : ''} onClick={() => setView('pricing')}>Pricing</button>
           </div>
           <span className={`live-pill ${live ? 'on' : ''}`}>{live ? 'Live' : 'Polling'}</span>
           {view === 'overview' && (
@@ -570,17 +569,18 @@ export default function App() {
       </section>
       )}
 
-      {view === 'pricing' ? (
-        <PricingView
-          table={pricing}
-          loading={pricingLoading}
-          error={pricingError}
-          onRetry={() => setPricingRetry((n) => n + 1)}
-          uploading={pricingUploading}
-          onUploadFile={uploadPricingFile}
-        />
-      ) : view === 'models' ? (
-        <ModelsView />
+      {view === 'models' ? (
+        <>
+          <ModelsView />
+          <PricingView
+            table={pricing}
+            loading={pricingLoading}
+            error={pricingError}
+            onRetry={() => setPricingRetry((n) => n + 1)}
+            uploading={pricingUploading}
+            onUploadFile={uploadPricingFile}
+          />
+        </>
       ) : (
         <OverviewV2
           range={range}
