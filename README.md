@@ -111,6 +111,35 @@ Use the actual LAN IPv4 (`hostname -I`); do not use `0.0.0.0` unless you also
 control the firewall/router. The dashboard has no login, so keep it on a
 trusted LAN or use an SSH tunnel/VPN for remote access.
 
+### Deployment (Docker)
+
+Deploy the whole dashboard to a server so users only open a URL in their browser —
+no clone or local build needed. The server serves a **snapshot** of the ingested data.
+
+1. Prepare the data directory on the server (copy from your dev machine):
+   ```
+   mkdir -p data
+   cp ~/.agent-context-insights/insights.db data/
+   cp ~/.agent-context-insights/pricing.json data/   # optional
+   ```
+   Copy `insights.db` while the source app is stopped (see Backup in user-manual).
+2. Build & run:
+   ```
+   make docker        # docker build -t harness-insights:latest .
+   make docker-run    # docker compose up -d   (mounts ./data, port 9120)
+   ```
+3. Open <http://SERVER_IP:9120/>.
+
+Notes:
+- Data is read-only in the container: the harness files are NOT available on the
+  server, so the "Harness & Paths" panel shows "not found". All other panels/API
+  work from the snapshot. Re-sync by copying a fresh `insights.db` and restarting.
+- No authentication by design (internal/trusted LAN only). For anything beyond a
+  trusted LAN, put a reverse proxy / VPN in front (not part of this change).
+- Handle: `docker compose logs -f harness-insights`; stop: `docker compose down`.
+- The container runs as a non-root user and binds `0.0.0.0` (needed for Docker
+  port publishing). Data lives in the mounted `./data` volume on the host.
+
 One-shot sync (no server):
 
 macOS / Linux:

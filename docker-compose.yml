@@ -1,0 +1,19 @@
+services:
+  harness-insights:
+    build: .
+    image: harness-insights:latest
+    container_name: harness-insights
+    user: "10001:10001"
+    ports:
+      - "9120:9120"
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+    environment:
+      - TZ=Asia/Jakarta
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O-", "http://127.0.0.1:9120/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
