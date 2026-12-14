@@ -325,7 +325,7 @@ export default function OverviewV2({
         <section className="v2-lists">
           <RankList
             title="By Project"
-            sub={`${data?.by_project.length ?? 0} proj · ${fmtTokens(k.total_tokens)}`}
+            sub={`${(data?.by_project ?? []).length} proj · ${fmtTokens(k.total_tokens)}`}
             rows={(data?.by_project ?? []).map((p) => ({
               name: p.project || '(no project)',
               count: p.sessions,
