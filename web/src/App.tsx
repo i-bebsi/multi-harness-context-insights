@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Session, fmtInt, fmtPrice, rangeQuery, rangeLabel } from './format'
 import OverviewV2 from './OverviewV2'
+import ModelsView from './ModelsView'
 import SessionCard from './SessionCard'
 
 type Overview = {
@@ -160,6 +161,7 @@ function PricingView({ table, loading, error, onRetry, uploading, onUploadFile }
           <table className="pricing-table">
             <thead>
               <tr>
+                <th>No.</th>
                 <th>Model</th>
                 <th className="num">Sessions</th>
                 <th className="num">Input</th>
@@ -169,17 +171,18 @@ function PricingView({ table, loading, error, onRetry, uploading, onUploadFile }
               </tr>
             </thead>
             <tbody>
-              {table.table.map((r) => (
+              {table.table.map((r, i) => (
                 <tr key={r.model} className={r.priced ? '' : 'fallback'}>
+                  <td className="num">{i + 1}</td>
                   <td>
                     <code>{r.model}</code>
                     {!r.priced && <span className="tiny"> default fallback</span>}
                   </td>
                   <td className="num">{r.sessions > 0 ? fmtInt(r.sessions) : '—'}</td>
-                  <td className="num">{fmtPrice(r.input_per_mtok)}</td>
-                  <td className="num">{fmtPrice(r.output_per_mtok)}</td>
-                  <td className="num">{fmtPrice(r.cache_read_per_mtok)}</td>
-                  <td className="num">{fmtPrice(r.cache_write_per_mtok)}</td>
+                  <td className="num">{'$' + fmtPrice(r.input_per_mtok)}</td>
+                  <td className="num">{'$' + fmtPrice(r.output_per_mtok)}</td>
+                  <td className="num">{'$' + fmtPrice(r.cache_read_per_mtok)}</td>
+                  <td className="num">{'$' + fmtPrice(r.cache_write_per_mtok)}</td>
                 </tr>
               ))}
             </tbody>
@@ -242,7 +245,7 @@ export default function App() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [live, setLive] = useState(false)
-  const [view, setView] = useState<'overview' | 'pricing'>('overview')
+  const [view, setView] = useState<'overview' | 'pricing' | 'models'>('overview')
   const [pricing, setPricing] = useState<PricingTable | null>(null)
   const [pricingLoading, setPricingLoading] = useState(false)
   const [pricingError, setPricingError] = useState('')
@@ -477,6 +480,7 @@ export default function App() {
         <div className="topbar-right">
           <div className="view-switch" role="group" aria-label="View">
             <button className={view === 'overview' ? 'active' : ''} onClick={() => setView('overview')}>Overview</button>
+            <button className={view === 'models' ? 'active' : ''} onClick={() => setView('models')}>Models</button>
             <button className={view === 'pricing' ? 'active' : ''} onClick={() => setView('pricing')}>Pricing</button>
           </div>
           <span className={`live-pill ${live ? 'on' : ''}`}>{live ? 'Live' : 'Polling'}</span>
@@ -504,7 +508,7 @@ export default function App() {
       {pricingMsg && <div className={`pricing-msg ${pricingMsg.kind}`}>{pricingMsg.text}</div>}
       {exportError && <div className="error-banner">PDF export failed: {exportError}</div>}
 
-      {view !== 'pricing' && (
+      {view === 'overview' && (
         <section className="filters">
         <div className="range-group" role="group" aria-label="Time range">
           {[
@@ -575,6 +579,8 @@ export default function App() {
           uploading={pricingUploading}
           onUploadFile={uploadPricingFile}
         />
+      ) : view === 'models' ? (
+        <ModelsView />
       ) : (
         <OverviewV2
           range={range}
