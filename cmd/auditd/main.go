@@ -27,7 +27,7 @@ import (
 	"agent-context-insights/internal/watcher"
 )
 
-const version = api.Version
+var version = api.Version
 
 func main() {
 	var (

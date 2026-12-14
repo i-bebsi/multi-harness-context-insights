@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+
 type DefRow = { t: string; d: string }
 
 function DefTable({ t, d, rows }: { t?: string; d?: string; rows: DefRow[] }) {
@@ -83,6 +85,23 @@ const faqRows: DefRow[] = [
 ]
 
 export default function InfoModal({ onClose }: { onClose: () => void }) {
+  const [version, setVersion] = useState<string | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    fetch('api/version')
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then((d: { version?: string }) => {
+        if (alive) setVersion(d.version ?? null)
+      })
+      .catch(() => {
+        if (alive) setVersion(null)
+      })
+    return () => {
+      alive = false
+    }
+  }, [])
+
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal info-modal" onClick={(e) => e.stopPropagation()}>
@@ -92,6 +111,7 @@ export default function InfoModal({ onClose }: { onClose: () => void }) {
             <p className="muted small">
               Local-first observability untuk AI coding agent (Hermes, OpenCode, Claude Code).
               Ringkasan fitur, cara pakai, dan kamus istilah.
+              {version && <> · Versi <code>{version}</code></>}
             </p>
           </div>
           <button className="btn-small" onClick={onClose}>✕</button>
