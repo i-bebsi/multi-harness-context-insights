@@ -206,8 +206,8 @@ export default function OverviewV2({
             />
             {ll?.configured && <p className="muted small">Current alias: "{ll.alias || '(none)'}". Save empty to clear the key.</p>}
             <div className="modal-actions">
-              <button className="btn-small" onClick={saveAIGatewayKey}>Save</button>
               <button className="btn-small" onClick={() => setShowKeyInput(false)}>Cancel</button>
+              <button className="btn-small" onClick={saveAIGatewayKey}>Save</button>
             </div>
           </div>
         </div>
