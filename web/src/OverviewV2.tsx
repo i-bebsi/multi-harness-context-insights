@@ -269,10 +269,10 @@ export default function OverviewV2({
               sub={`${fmtInt(k.model_calls)} model calls`}
             />
             <Kpi
-              label="Alias Key"
+              label="API Key"
               value={!ll ? '—' : ll.configured ? ll.alias || '(no alias)' : 'not configured'}
               valueClass={ll && !ll.configured ? 'kpi-sm' : undefined}
-              sub={ll?.configured ? (ll.alias ? 'AIGateway key' : 'no alias set on key') : 'AIGateway API key'}
+              sub={ll?.configured ? `total spend ${fmtCost2(ll.spend)}` : 'AIGateway API key'}
             >
               <button
                 className="kpi-action"
