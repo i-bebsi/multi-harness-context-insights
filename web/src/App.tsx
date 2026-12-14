@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Session, fmtInt, fmtPrice, rangeQuery, rangeLabel } from './format'
 import OverviewV2 from './OverviewV2'
 import ModelsView from './ModelsView'
+import InfoModal from './InfoModal'
 import SessionCard from './SessionCard'
 
 type Overview = {
@@ -257,6 +258,7 @@ export default function App() {
     if (saved === 'light' || saved === 'dark') return saved
     return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
   })
+  const [showInfo, setShowInfo] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState('')
   const overviewV2Ref = useRef<HTMLDivElement>(null)
@@ -500,8 +502,18 @@ export default function App() {
           >
             {theme === 'dark' ? '☀ Light' : '☾ Dark'}
           </button>
+          <button
+            className="info-toggle"
+            onClick={() => setShowInfo(true)}
+            aria-label="Info & istilah"
+            title="Info aplikasi & istilah"
+          >
+            ⓘ
+          </button>
         </div>
       </header>
+
+      {showInfo && <InfoModal onClose={() => setShowInfo(false)} />}
 
       {error && <div className="error-banner">Could not load data: {error}</div>}
       {pricingMsg && <div className={`pricing-msg ${pricingMsg.kind}`}>{pricingMsg.text}</div>}
