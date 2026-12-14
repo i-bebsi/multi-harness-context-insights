@@ -140,6 +140,19 @@ Notes:
 - The container runs as a non-root user and binds `0.0.0.0` (needed for Docker
   port publishing). Data lives in the mounted `./data` volume on the host.
 
+Resync after the snapshot grows stale (e.g. after new Hermes/Claude sessions):
+
+```bash
+./sync.sh                 # copy source DB -> ./data, restart the container
+./sync.sh --once          # copy only, no restart
+./sync.sh --remote user@server   # copy to a remote server + restart there
+```
+
+`sync.sh` takes a consistent SQLite backup (so it is safe to run while the
+source app is running) and copies it to `./data/insights.db`, then restarts the
+container. Data is a static snapshot — run `sync.sh` whenever you want the
+dashboard to reflect newly ingested sessions.
+
 One-shot sync (no server):
 
 macOS / Linux:

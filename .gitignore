@@ -20,6 +20,8 @@ temp/
 coverage/
 coverage.out
 *.coverprofile
+# Docker snapshot data dir (local DB copies, not source)
+/data/
 
 # Secrets and credentials
 .env
