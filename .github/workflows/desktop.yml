@@ -29,6 +29,10 @@ jobs:
           components: rustfmt, clippy
       - name: Install shellcheck
         run: sudo apt-get update && sudo apt-get install -y shellcheck
+      - name: "Install Tauri system libs (for cargo clippy on Linux: glib/gtk/webkit)"
+        run: sudo apt-get install -y libglib2.0-dev libgtk-3-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+      - name: "Install web deps (so npx tsc uses local TypeScript, not the bogus tsc package)"
+        run: cd web && npm ci
       - name: make lint
         run: make lint
 
