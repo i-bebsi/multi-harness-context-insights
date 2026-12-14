@@ -626,6 +626,17 @@ tr:last-child td {
   white-space: nowrap;
 }
 
+/* Narrow fixed index column (Pricing & Models No. column): wide enough for
+   the row numbers but not greedy; numbers are centered. */
+.pricing-table th.idx,
+.pricing-table td.idx {
+  width: 2.5rem;
+  min-width: 2.5rem;
+  max-width: 2.5rem;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+}
 
 
 

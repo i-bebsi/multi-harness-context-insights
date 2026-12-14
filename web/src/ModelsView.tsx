@@ -86,12 +86,12 @@ export default function ModelsView() {
         <div className="table-wrap">
           <table className="pricing-table">
             <thead>
-              <tr><th>No.</th><th>Model</th></tr>
+              <tr><th className="idx">No.</th><th>Model</th></tr>
             </thead>
             <tbody>
               {(models ?? []).map((m, i) => (
                 <tr key={m}>
-                  <td className="num">{i + 1}</td>
+                  <td className="idx">{i + 1}</td>
                   <td><code>{m}</code></td>
                 </tr>
               ))}

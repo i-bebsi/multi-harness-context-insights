@@ -161,7 +161,7 @@ function PricingView({ table, loading, error, onRetry, uploading, onUploadFile }
           <table className="pricing-table">
             <thead>
               <tr>
-                <th>No.</th>
+                <th className="idx">No.</th>
                 <th>Model</th>
                 <th className="num">Sessions</th>
                 <th className="num">Input</th>
@@ -173,7 +173,7 @@ function PricingView({ table, loading, error, onRetry, uploading, onUploadFile }
             <tbody>
               {table.table.map((r, i) => (
                 <tr key={r.model} className={r.priced ? '' : 'fallback'}>
-                  <td className="num">{i + 1}</td>
+                  <td className="idx">{i + 1}</td>
                   <td>
                     <code>{r.model}</code>
                     {!r.priced && <span className="tiny"> default fallback</span>}
