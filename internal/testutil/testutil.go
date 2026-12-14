@@ -84,11 +84,11 @@ func HermesFixture(t *testing.T, path string) {
 		}
 	}
 	sessions := []struct {
-		id, title, model, cwd string
-		started, last         float64
-		msgCount, toolCount   int
+		id, title, model, cwd   string
+		started, last           float64
+		msgCount, toolCount     int
 		in, out, reason, cr, cw int
-		actualCost         float64
+		actualCost              float64
 	}{
 		{"sess-a", "Fixture bash session", "test-model", "/work/project-alpha", BaseTS, BaseTS + 120, 4, 2, 1000, 200, 50, 8000, 0, 0.42},
 		{"sess-b", "Simple chat", "test-model", "/work/project-beta", BaseTS + 1000, BaseTS + 1100, 2, 0, 100, 50, 0, 0, 0, 0},

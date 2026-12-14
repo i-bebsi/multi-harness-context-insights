@@ -34,15 +34,15 @@ type Session struct {
 // Event is a normalized tool/command/interesting message. external_id is used
 // for idempotent ingestion (empty values are allowed for full-replace adapters).
 type Event struct {
-	ID           int64  `json:"id,omitempty"`
-	SessionID    string `json:"session_id"`
-	Harness      string `json:"harness"`
-	EventType    string `json:"event_type"` // tool_call | tool_result | command | message | note
-	ToolName     string `json:"tool_name,omitempty"`
-	CommandHead  string `json:"command_head,omitempty"`
-	TokensDelta  int    `json:"tokens_delta,omitempty"`
-	DurationMS   int    `json:"duration_ms,omitempty"`
-	OccurredAt   float64 `json:"occurred_at"`
-	SourceFile   string `json:"source_file,omitempty"`
-	ExternalID   string `json:"external_id,omitempty"`
+	ID          int64   `json:"id,omitempty"`
+	SessionID   string  `json:"session_id"`
+	Harness     string  `json:"harness"`
+	EventType   string  `json:"event_type"` // tool_call | tool_result | command | message | note
+	ToolName    string  `json:"tool_name,omitempty"`
+	CommandHead string  `json:"command_head,omitempty"`
+	TokensDelta int     `json:"tokens_delta,omitempty"`
+	DurationMS  int     `json:"duration_ms,omitempty"`
+	OccurredAt  float64 `json:"occurred_at"`
+	SourceFile  string  `json:"source_file,omitempty"`
+	ExternalID  string  `json:"external_id,omitempty"`
 }

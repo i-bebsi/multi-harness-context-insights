@@ -72,7 +72,7 @@ if ($LASTEXITCODE -ne 0) {
 
 Say 'Building Go binary (CGO_ENABLED=0)'
 $env:CGO_ENABLED = '0'
-go build -trimpath -o bin/agent-context-insights.exe ./cmd/auditd
+go build -trimpath -ldflags="-s -w" -o bin/agent-context-insights.exe ./cmd/auditd
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }

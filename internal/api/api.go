@@ -24,8 +24,9 @@ import (
 //go:embed static/dist
 var webDist embed.FS
 
-// Version is the application version reported by /api/health and the CLI.
-const Version = "1.0.0"
+// Version is the application version reported by /api/health, /api/version and the CLI.
+// It is a var so the build can inject it via -ldflags -X internal/api.Version.
+var Version = "1.0.0"
 
 type Server struct {
 	db          *db.DB
@@ -39,6 +40,7 @@ func NewAPI(d *db.DB, reg *adapters.Registry, hub *watcher.Hub, p *pricing.Prici
 	s := &Server{db: d, reg: reg, hub: hub, pricing: p, pricingPath: pricingPath}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/health", s.handleHealth)
+	mux.HandleFunc("/api/version", s.handleVersion)
 	mux.HandleFunc("/api/overview", s.handleOverview)
 	mux.HandleFunc("/api/overview-v2", s.handleOverviewV2)
 	mux.HandleFunc("/api/sessions", s.handleSessions)
@@ -1069,6 +1071,16 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 		"events":   events,
 		"adapters": len(s.reg.Order()),
 	})
+}
+
+// handleVersion returns a minimal {version} payload (used by the UI's About/Info modal).
+func (s *Server) handleVersion(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", http.MethodGet)
+		writeErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"version": Version})
 }
 
 func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {

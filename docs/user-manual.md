@@ -3,6 +3,13 @@
 This manual covers installation, configuration, daily use, metrics and
 troubleshooting for the local Harness Insights dashboard.
 
+> Docker deployment (server, browser access only) is described in README →
+> "Deployment (Docker)". It serves a snapshot of `insights.db` and pricing.
+>
+> There is also a **Desktop app** build (Tauri, local-per-user): each user runs it on
+> their own laptop, where it reads that laptop's harness data directly. See README →
+> "Desktop app (Tauri, local-per-user)".
+
 ## 1. Quick start
 
 1. Build (or use a prebuilt binary from `dist/`):

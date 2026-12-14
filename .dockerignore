@@ -1,0 +1,30 @@
+# Build/local outputs
+/bin/
+/dist/
+/web/node_modules/
+/web/dist/
+PRD.md
+
+# VCS / agent scratch
+.git/
+.gitignore
+.hermes/
+
+# Data & secrets (snapshot lives outside the image)
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite*
+*.log
+.env*
+*.key
+*.pem
+credentials/
+secrets/
+
+# OS junk
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

@@ -54,10 +54,10 @@ func TestResolveLinux(t *testing.T) {
 
 func TestResolveWindowsAndDarwin(t *testing.T) {
 	eWin := Env{
-		Home:          `C:\Users\u`,
-		LocalAppData:  `C:\Users\u\AppData\Local`,
-		UserProfile:   `C:\Users\u`,
-		GOOS:          "windows",
+		Home:         `C:\Users\u`,
+		LocalAppData: `C:\Users\u\AppData\Local`,
+		UserProfile:  `C:\Users\u`,
+		GOOS:         "windows",
 	}
 	hermes := ResolveHermes(eWin, "")
 	if !hasPath(hermes, filepath.Join(`C:\Users\u\AppData\Local`, "hermes", "state.db")) {

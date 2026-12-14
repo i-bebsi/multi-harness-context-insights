@@ -4,6 +4,10 @@
 /web/node_modules/
 /web/dist/
 /PRD.md
+/desktop/node_modules/
+/desktop/src-tauri/target/
+/desktop/src-tauri/binaries/
+/desktop/src-tauri/target/release/bundle/
 
 # Local databases, logs and scratch
 *.db
@@ -20,6 +24,8 @@ temp/
 coverage/
 coverage.out
 *.coverprofile
+# Docker snapshot data dir (local DB copies, not source)
+/data/
 
 # Secrets and credentials
 .env

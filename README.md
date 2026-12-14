@@ -111,6 +111,77 @@ Use the actual LAN IPv4 (`hostname -I`); do not use `0.0.0.0` unless you also
 control the firewall/router. The dashboard has no login, so keep it on a
 trusted LAN or use an SSH tunnel/VPN for remote access.
 
+### Deployment (Docker)
+
+Deploy the whole dashboard to a server so users only open a URL in their browser —
+no clone or local build needed. The server serves a **snapshot** of the ingested data.
+
+1. Prepare the data directory on the server (copy from your dev machine):
+   ```
+   mkdir -p data
+   cp ~/.agent-context-insights/insights.db data/
+   cp ~/.agent-context-insights/pricing.json data/   # optional
+   ```
+   Copy `insights.db` while the source app is stopped (see Backup in user-manual).
+2. Build & run:
+   ```
+   make docker        # docker build -t harness-insights:latest .
+   make docker-run    # docker compose up -d   (mounts ./data, port 9120)
+   ```
+3. Open <http://SERVER_IP:9120/>.
+
+Notes:
+- Data is read-only in the container: the harness files are NOT available on the
+  server, so the "Harness & Paths" panel shows "not found". All other panels/API
+  work from the snapshot. Re-sync by copying a fresh `insights.db` and restarting.
+- No authentication by design (internal/trusted LAN only). For anything beyond a
+  trusted LAN, put a reverse proxy / VPN in front (not part of this change).
+- Handle: `docker compose logs -f harness-insights`; stop: `docker compose down`.
+- The container runs as a non-root user and binds `0.0.0.0` (needed for Docker
+  port publishing). Data lives in the mounted `./data` volume on the host.
+
+Resync after the snapshot grows stale (e.g. after new Hermes/Claude sessions):
+
+```bash
+./sync.sh                 # copy source DB -> ./data, restart the container
+./sync.sh --once          # copy only, no restart
+./sync.sh --remote user@server   # copy to a remote server + restart there
+```
+
+`sync.sh` takes a consistent SQLite backup (so it is safe to run while the
+source app is running) and copies it to `./data/insights.db`, then restarts the
+container. Data is a static snapshot — run `sync.sh` whenever you want the
+dashboard to reflect newly ingested sessions.
+
+### Desktop app (Tauri, local-per-user)
+
+Kami rekomendasikan aplikasi desktop **Tauri** (bukan Electron) untuk paket standalone
+macOS & Windows, model **lokal-per-user**: tiap user menginstal app di laptopnya sendiri,
+dan app membaca data harness **di laptop itu sendiri** (Hermes/OpenCode/Claude) — jadi tiap
+user lihat data miliknya tanpa server dan tanpa upload. Ini menyelesaikan batasan browser
+yang tidak bisa membaca file lokal: data dibaca oleh proses **native** (binary Go), bukan
+oleh browser.
+
+Prasyarat: Node 20+, Go 1.26+, Rust toolchain (`rustup`), dan CLI Tauri.
+
+```bash
+cd desktop
+npm install
+npm run dev     # jendela desktop; app auto-spawn Go engine (sidecar) dan tampilkan dashboard
+```
+
+Build installer:
+```bash
+cd desktop
+npm run build   # menghasilkan .dmg (macOS) / .exe (NSIS, Windows) di
+                # desktop/src-tauri/target/release/bundle/
+```
+- Engine Go disediakan sebagai sidecar; data disimpan di app data dir
+  (mis. `~/Library/Application Support/com.harnessinsights.desktop/`).
+- Untuk develop di mesin yang juga menjalankan app lokal di `:9120`, set `ACI_PORT=9121`
+  dan sesuaikan `devUrl`/`frontendDist` di `desktop/src-tauri/tauri.conf.json`.
+- Build cross-platform (incl. Windows) diambil dari GitHub Actions (workflow `desktop.yml`).
+
 One-shot sync (no server):
 
 macOS / Linux:
