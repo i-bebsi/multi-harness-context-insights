@@ -24,6 +24,11 @@ jobs:
             name: windows-amd64
             args: ""
     runs-on: ${{ matrix.os }}
+    env:
+      # Flags that gate optional signing steps; computed at job level so secrets
+      # can be used in expressions (secrets are not allowed directly in step `if`).
+      HAS_MAC_CERT: ${{ secrets.MAC_CERT_P12 != '' }}
+      HAS_WIN_CERT: ${{ secrets.WIN_CERT_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -56,7 +61,7 @@ jobs:
       #   Windows: secrets.WIN_CERT_BASE64 (base64 .pfx), WIN_CERT_PASSWORD
       # Sign AFTER bundling so the final installer/NSIS + .app are signed.
       - name: Sign macOS (optional)
-        if: matrix.os == 'macos-latest' && secrets.MAC_CERT_P12 != ''
+        if: matrix.os == 'macos-latest' && env.HAS_MAC_CERT == 'true'
         env:
           MAC_CERT_P12: ${{ secrets.MAC_CERT_P12 }}
           MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
@@ -71,7 +76,7 @@ jobs:
           # xcrun notarytool submit "Harness Insights_0.1.0_aarch64.dmg" --keychain-profile ac --wait
 
       - name: Sign Windows (optional)
-        if: matrix.os == 'windows-latest' && secrets.WIN_CERT_BASE64 != ''
+        if: matrix.os == 'windows-latest' && env.HAS_WIN_CERT == 'true'
         env:
           WIN_CERT_BASE64: ${{ secrets.WIN_CERT_BASE64 }}
           WIN_CERT_PASSWORD: ${{ secrets.WIN_CERT_PASSWORD }}
