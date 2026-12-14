@@ -31,6 +31,10 @@ jobs:
         with:
           node-version: 20
 
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
       - name: Install Rust + target
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -38,7 +42,7 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: desktop
+          workspaces: desktop/src-tauri
 
       - name: Build bundle
         # build-engine.sh builds the Go engine (sidecar) + frontend before tauri build.
