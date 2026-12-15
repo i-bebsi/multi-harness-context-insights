@@ -29,6 +29,26 @@ const pick = (row: LogsRow, ...keys: string[]) => {
   return undefined
 }
 
+// gatewayJSON: parse OK JSON, or throw with the gateway's error body so the UI
+// shows WHY (e.g. 403 allowed_routes, 500 detail) instead of just the status.
+const gatewayJSON = async (r: Response): Promise<unknown> => {
+  if (r.ok) return r.json()
+  let detail = ''
+  try {
+    const j = (await r.json()) as Record<string, unknown> | null
+    const e = j && j.error
+    if (typeof e === 'string') detail = e
+    else if (e && typeof e === 'object') {
+      const obj = e as { message?: string; detail?: string }
+      detail = obj.message || obj.detail || JSON.stringify(e)
+    } else if (e != null) detail = String(e)
+    else detail = JSON.stringify(j ?? '')
+  } catch {
+    detail = await r.text().catch(() => '')
+  }
+  throw new Error(`HTTP ${r.status}${detail ? ': ' + String(detail).slice(0, 300) : ''}`)
+}
+
 function Kpi({ label, value, sub, subClass }: { label: string; value: ReactNode; sub?: ReactNode; subClass?: string }) {
   return (
     <div className="kpi">
@@ -58,7 +78,6 @@ export default function ModelsView() {
   const [proxyError, setProxyError] = useState('')
 
   const [logs, setLogs] = useState<LogsRow[]>([])
-  const [logsPage, setLogsPage] = useState(1)
   const [logsLoading, setLogsLoading] = useState(false)
   const [logsError, setLogsError] = useState('')
 
@@ -80,7 +99,6 @@ export default function ModelsView() {
       setLogs([])
       setLogsError('')
       setLogsLoading(false)
-      setLogsPage(1)
       return () => controller.abort()
     }
     setModelsLoading(true)
@@ -91,10 +109,7 @@ export default function ModelsView() {
       signal: controller.signal,
       headers: { Authorization: 'Bearer ' + stored },
     })
-      .then((r) => {
-        if (!r.ok) throw new Error(`models: HTTP ${r.status}`)
-        return r.json() as Promise<ModelsResponse>
-      })
+      .then((r) => gatewayJSON(r) as Promise<ModelsResponse>)
       .then((d) => {
         setModels(d.models ?? [])
         setModelsError(d.error ?? '')
@@ -111,10 +126,7 @@ export default function ModelsView() {
       signal: controller.signal,
       headers: { Authorization: 'Bearer ' + stored },
     })
-      .then((r) => {
-        if (!r.ok) throw new Error(`keyinfo: HTTP ${r.status}`)
-        return r.json() as Promise<KeyInfoFull>
-      })
+      .then((r) => gatewayJSON(r) as Promise<KeyInfoFull>)
       .then((d) => {
         setInfo(d)
         setInfoError('')
@@ -129,13 +141,13 @@ export default function ModelsView() {
         if (!controller.signal.aborted) setInfoLoading(false)
       })
 
-    // key health (/key/health) — 200 = healthy, 403/other = not allowed/unavailable
+    // key health — backend forwards POST /key/health (GET returns 405)
     fetch('api/aigateway/health', {
       signal: controller.signal,
       headers: { Authorization: 'Bearer ' + stored },
     })
-      .then((r) => {
-        if (!r.ok) throw new Error(`health: HTTP ${r.status}`)
+      .then((r) => gatewayJSON(r))
+      .then(() => {
         setHealthOk(true)
         setHealthError('')
       })
@@ -146,19 +158,16 @@ export default function ModelsView() {
         }
       })
 
-    // spend logs (/spend/logs) with paging
+    // spend logs (/spend/logs v1, backend filters by api_key; no paging)
     setLogsLoading(true)
-    fetch('api/aigateway/logs?limit=20&page=' + logsPage, {
+    fetch('api/aigateway/logs', {
       signal: controller.signal,
       headers: { Authorization: 'Bearer ' + stored },
     })
-      .then((r) => {
-        if (!r.ok) throw new Error(`logs: HTTP ${r.status}`)
-        return r.json()
-      })
+      .then((r) => gatewayJSON(r))
       .then((d) => {
-        const rows = Array.isArray(d) ? d : (d?.data ?? d?.logs ?? [])
-        setLogs(Array.isArray(rows) ? rows : [])
+        const rows: unknown = Array.isArray(d) ? d : (d as Record<string, unknown> | null)?.data ?? (d as Record<string, unknown> | null)?.logs ?? []
+        setLogs(Array.isArray(rows) ? (rows as LogsRow[]) : [])
         setLogsError('')
       })
       .catch((e: Error) => {
@@ -173,8 +182,8 @@ export default function ModelsView() {
 
     // proxy readiness (/health/readiness) relayed without a key
     fetch('api/aigateway/proxyhealth', { signal: controller.signal })
-      .then((r) => {
-        if (!r.ok) throw new Error(`proxyhealth: HTTP ${r.status}`)
+      .then((r) => gatewayJSON(r))
+      .then(() => {
         setProxyOk(true)
         setProxyError('')
       })
@@ -186,7 +195,7 @@ export default function ModelsView() {
       })
 
     return () => controller.abort()
-  }, [keyVer, logsPage])
+  }, [keyVer])
 
   function saveKey() {
     const v = keyInput.trim()
@@ -207,7 +216,7 @@ export default function ModelsView() {
       ? healthError.includes('403')
         ? 'key needs allowed_routes for /key/health'
         : healthError
-      : 'via /key/health') +
+      : 'via /key/health (POST)') +
     ` · ${proxyText}${proxyOk === false ? ` (${proxyError})` : ''}`
 
   if (!key) {
@@ -333,22 +342,11 @@ export default function ModelsView() {
       <div className="panel" style={{ marginTop: '1rem' }}>
         <div className="panel-head">
           <h2>Spend logs</h2>
-          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-            <button className="btn-small" onClick={() => setLogsPage((p) => Math.max(1, p - 1))} disabled={logsPage <= 1 || logsLoading}>
-              Prev
-            </button>
-            <span className="muted small">
-              page {logsPage}
-              {logsLoading ? ' …' : ''}
-            </span>
-            <button className="btn-small" onClick={() => setLogsPage((p) => p + 1)} disabled={logsLoading || logs.length < 20}>
-              Next
-            </button>
-          </div>
+          <span className="muted small">{logsLoading ? 'Loading…' : `${logs.length} row(s)`}</span>
         </div>
         {logsError && <div className="error-banner">Logs: {logsError}</div>}
         {logsLoading && logs.length === 0 && <p className="muted small">Loading logs…</p>}
-        {!logsLoading && logs.length === 0 && !logsError && <p className="muted small">No spend logs on this page.</p>}
+        {!logsLoading && logs.length === 0 && !logsError && <p className="muted small">No spend logs yet.</p>}
         {logs.length > 0 && (
           <div className="table-wrap">
             <table className="pricing-table">
@@ -392,10 +390,11 @@ export default function ModelsView() {
       </div>
 
       <p className="muted small pricing-hint">
-        Info/health via <code>/key/info</code> + <code>/key/health</code>; usage via <code>/key/info</code>
-        (per-model budget usage); logs via <code>/spend/logs</code> (relayed). A key not allowed a route gets
-        403 — add it to <code>allowed_routes</code> (or use a <code>proxy_admin</code> key). Proxy readiness
-        (<code>/health/readiness</code>) is not shown (would need a backend relay to avoid CORS).
+        Key info via <code>/key/info</code>; key health via <code>POST /key/health</code>; proxy readiness via{' '}
+        <code>/health/readiness</code> (no key); usage via <code>/key/info</code> (per-model budget usage); logs via{' '}
+        <code>/spend/logs</code> (v1, filtered by api_key). For paged logs use <code>/spend/logs/v2</code> (add to{' '}
+        <code>allowed_routes</code>). A key not allowed a route gets 403 — add it to <code>allowed_routes</code> (or use a{' '}
+        <code>proxy_admin</code> key).
       </p>
     </section>
   )
