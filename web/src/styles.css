@@ -1001,33 +1001,21 @@ tr:last-child td {
 
 .health-row { display: inline-flex; align-items: center; gap: 6px; }
 .models-row { display: flex; flex-direction: row; gap: 1rem; align-items: flex-start; }
+.models-row > .panel { padding: 0.65rem 0.75rem; }
 .models-row > .panel:first-child { flex: 1 1 auto; min-width: 0; }
-.models-row > .panel:last-child { flex: 0 0 340px; }
+.models-row > .panel:last-child { flex: 0 0 400px; }
 @media (max-width: 900px) {
   .models-row { flex-direction: column; }
   .models-row > .panel:last-child { flex: 0 0 auto; width: 100%; }
 }
-.health-detail summary {
-  cursor: pointer;
-  font-size: 1.1rem;
-  min-width: 1.6rem;
-  text-align: center;
-  display: inline-block;
+.health-icon {
+  background: none; border: none; cursor: pointer; padding: 0; line-height: 1;
+  font-size: 1.05rem; min-width: 1.5rem; text-align: center;
 }
-.health-detail-body {
-  margin: 6px 0 2px;
-  padding: 8px;
-  background: var(--panel-2);
-  border: 1px solid var(--border-soft);
-  border-radius: 8px;
-  font-size: 0.78rem;
-}
-.health-detail-body > div {
-  margin-bottom: 4px;
-}
-.health-detail pre {
+.health-icon:disabled { opacity: 0.5; cursor: default; }
+.modal .health-pre {
   margin: 4px 0 0;
-  max-height: 240px;
+  max-height: 300px;
   overflow: auto;
   font-size: 0.72rem;
   white-space: pre-wrap;

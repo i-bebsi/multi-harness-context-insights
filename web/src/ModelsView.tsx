@@ -88,6 +88,8 @@ export default function ModelsView() {
   const [modelHealth, setModelHealth] = useState<Record<string, { ok: boolean; status?: number; body?: unknown; error?: string }>>({})
   const [checkingAll, setCheckingAll] = useState(false)
   const [healthSummary, setHealthSummary] = useState('')
+  const [modelChecking, setModelChecking] = useState<Record<string, boolean>>({})
+  const [detailModel, setDetailModel] = useState<string | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -244,6 +246,7 @@ export default function ModelsView() {
         })()
 
   const checkModel = async (m: string) => {
+    setModelChecking((prev) => ({ ...prev, [m]: true }))
     try {
       const r = await fetch('api/aigateway/modelhealth?model=' + encodeURIComponent(m), {
         headers: { Authorization: 'Bearer ' + key },
@@ -261,6 +264,8 @@ export default function ModelsView() {
       const res = { ok: false, error: e?.message ?? String(e) }
       setModelHealth((prev) => ({ ...prev, [m]: res }))
       return res
+    } finally {
+      setModelChecking((prev) => ({ ...prev, [m]: false }))
     }
   }
 
@@ -377,16 +382,21 @@ export default function ModelsView() {
                     </td>
                     <td>
                       <span className="health-row">
-                        <button className="btn-small" onClick={() => void checkModel(m)} disabled={checkingAll}>
-                          Check
+                        <button
+                          className="btn-small"
+                          onClick={() => void checkModel(m)}
+                          disabled={checkingAll || !!modelChecking[m]}
+                        >
+                          {modelChecking[m] ? 'Checking…' : 'Check'}
                         </button>
-                        <details className="health-detail">
-                          <summary className="health-icon">{hr ? (hr.ok ? '✓' : '✗') : '—'}</summary>
-                          <div className="health-detail-body">
-                            <div>model: <code>{displayModel(m)}</code> <span className="muted small">({m})</span></div>
-                            {hr ? (hr.error ? <div className="error">{hr.error}</div> : <pre>{JSON.stringify(hr.body, null, 2)}</pre>) : <div className="muted small">Belum dicek</div>}
-                          </div>
-                        </details>
+                        <button
+                          className="health-icon"
+                          onClick={() => setDetailModel(m)}
+                          disabled={checkingAll || !!modelChecking[m]}
+                          title="Show detail"
+                        >
+                          {hr ? (hr.ok ? '✓' : '✗') : '—'}
+                        </button>
                       </span>
                     </td>
                   </tr>
@@ -521,6 +531,38 @@ export default function ModelsView() {
         Tokens: total token usage — <code>p</code> = prompt tokens, <code>c</code> = completion tokens
         (contoh: <code>149,930 (p 148,646 / c 1,284)</code>).
       </p>
+
+      {detailModel != null &&
+        (() => {
+          const hr = modelHealth[detailModel]
+          return (
+            <div className="modal-overlay" onClick={() => setDetailModel(null)}>
+              <div className="modal" onClick={(e) => e.stopPropagation()}>
+                <h3>Model health — {displayModel(detailModel)}</h3>
+                <div>
+                  <div>
+                    model: <code>{displayModel(detailModel)}</code>{' '}
+                    <span className="muted small">({detailModel})</span>
+                  </div>
+                  {hr ? (
+                    hr.error ? (
+                      <div className="error">{hr.error}</div>
+                    ) : (
+                      <pre className="health-pre">{JSON.stringify(hr.body, null, 2)}</pre>
+                    )
+                  ) : (
+                    <div className="muted small">Belum dicek</div>
+                  )}
+                </div>
+                <div className="modal-actions">
+                  <button className="btn-small" onClick={() => setDetailModel(null)}>
+                    Close
+                  </button>
+                </div>
+              </div>
+            </div>
+          )
+        })()}
     </section>
   )
 }
