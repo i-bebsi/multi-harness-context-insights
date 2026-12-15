@@ -111,13 +111,14 @@ function timestampStamp(d = new Date()): string {
   return `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`
 }
 
-function PricingView({ table, loading, error, onRetry, uploading, onUploadFile }: {
+function PricingView({ table, loading, error, onRetry, uploading, onUploadFile, canManagePricing }: {
   table: PricingTable | null
   loading: boolean
   error: string
   onRetry: () => void
   uploading: boolean
   onUploadFile: (file: File) => void
+  canManagePricing: boolean
 }) {
   if (error) {
     return (
@@ -141,23 +142,25 @@ function PricingView({ table, loading, error, onRetry, uploading, onUploadFile }
           <h2>Pricing</h2>
           <span className="muted">USD per 1,000,000 tokens · default table + 5 most used</span>
         </div>
-        <div className="pricing-actions">
-          <a className="btn-small" href="api/pricing.csv" download>Download CSV</a>
-          <label className="btn-small upload-button">
-            Upload CSV
-            <input
-              type="file"
-              accept=".csv,text/csv"
-              disabled={uploading}
-              onChange={(e) => {
-                const file = e.target.files?.[0]
-                e.currentTarget.value = ''
-                if (file) onUploadFile(file)
-              }}
-            />
-          </label>
-          {uploading && <span className="muted small">Uploading…</span>}
-        </div>
+        {canManagePricing && (
+          <div className="pricing-actions">
+            <a className="btn-small" href="api/pricing.csv" download>Download CSV</a>
+            <label className="btn-small upload-button">
+              Upload CSV
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                disabled={uploading}
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  e.currentTarget.value = ''
+                  if (file) onUploadFile(file)
+                }}
+              />
+            </label>
+            {uploading && <span className="muted small">Uploading…</span>}
+          </div>
+        )}
         <div className="table-wrap">
           <table className="pricing-table">
             <thead>
@@ -253,6 +256,7 @@ export default function App() {
   const [pricingRetry, setPricingRetry] = useState(0)
   const [pricingMsg, setPricingMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
   const [pricingUploading, setPricingUploading] = useState(false)
+  const [canManagePricing, setCanManagePricing] = useState(false)
   const [theme, setTheme] = useState<Theme>(() => {
     const saved = localStorage.getItem('aci-theme')
     if (saved === 'light' || saved === 'dark') return saved
@@ -583,7 +587,7 @@ export default function App() {
 
       {view === 'models' ? (
         <>
-          <ModelsView />
+          <ModelsView onCanManagePricing={setCanManagePricing} />
           <PricingView
             table={pricing}
             loading={pricingLoading}
@@ -591,6 +595,7 @@ export default function App() {
             onRetry={() => setPricingRetry((n) => n + 1)}
             uploading={pricingUploading}
             onUploadFile={uploadPricingFile}
+            canManagePricing={canManagePricing}
           />
         </>
       ) : (

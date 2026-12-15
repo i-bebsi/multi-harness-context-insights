@@ -17,6 +17,7 @@ type KeyInfoFull = {
   budget_reset_at?: string
   model_max_budget_usage?: Record<string, number>
   requests?: number
+  can_manage_pricing?: boolean
 }
 
 type LogsRow = Record<string, unknown>
@@ -63,7 +64,11 @@ const gatewayJSON = async (r: Response): Promise<unknown> => {
 
 
 
-export default function ModelsView() {
+export default function ModelsView({
+  onCanManagePricing,
+}: {
+  onCanManagePricing?: (can: boolean) => void
+}) {
   const [key, setKey] = useState(() => localStorage.getItem('aci-aigateway-key') ?? '')
   const [keyInput, setKeyInput] = useState('')
   const [keyVer, setKeyVer] = useState(0)
@@ -110,6 +115,7 @@ export default function ModelsView() {
       setLogsLoading(false)
       setLogsPage(1)
       setLogsPages(null)
+      onCanManagePricing?.(false)
       return () => controller.abort()
     }
     setModelsLoading(true)
@@ -140,11 +146,13 @@ export default function ModelsView() {
       .then((d) => {
         setInfo(d)
         setInfoError('')
+        onCanManagePricing?.(!!d.can_manage_pricing)
       })
       .catch((e: Error) => {
         if (e.name !== 'AbortError') {
           setInfo(null)
           setInfoError(e.message)
+          onCanManagePricing?.(false)
         }
       })
 
@@ -204,7 +212,7 @@ export default function ModelsView() {
       })
 
     return () => controller.abort()
-  }, [keyVer, logsPage])
+  }, [keyVer, logsPage, onCanManagePricing])
 
   function saveKey() {
     const v = keyInput.trim()
@@ -310,7 +318,7 @@ export default function ModelsView() {
   return (
     <section className="panel">
       <div className="panel-head">
-        <h2>Models</h2>
+        <h2>Models & Pricing</h2>
         <button className="btn-small" onClick={() => setKeyVer((n) => n + 1)}>
           Refresh
         </button>

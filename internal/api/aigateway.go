@@ -246,15 +246,16 @@ func writeRelayError(w http.ResponseWriter, status int, body []byte, err error) 
 // fields stay zero/empty (availability varies by LiteLLM version — verify against
 // a real response and adjust here if needed).
 type aigatewayKeyInfoFull struct {
-	Configured           bool               `json:"configured"`
-	KeyName              string             `json:"key_name,omitempty"`
-	KeyAlias             string             `json:"key_alias,omitempty"`
-	Spend                float64            `json:"spend"`
-	MaxBudget            float64            `json:"max_budget"`
-	BudgetDuration       string             `json:"budget_duration,omitempty"`
-	BudgetResetAt        string             `json:"budget_reset_at,omitempty"`
-	ModelMaxBudgetUsage  map[string]float64 `json:"model_max_budget_usage,omitempty"`
-	Requests             int                `json:"requests,omitempty"`
+	Configured          bool               `json:"configured"`
+	KeyName             string             `json:"key_name,omitempty"`
+	KeyAlias            string             `json:"key_alias,omitempty"`
+	Spend               float64            `json:"spend"`
+	MaxBudget           float64            `json:"max_budget"`
+	BudgetDuration      string             `json:"budget_duration,omitempty"`
+	BudgetResetAt       string             `json:"budget_reset_at,omitempty"`
+	ModelMaxBudgetUsage map[string]float64 `json:"model_max_budget_usage,omitempty"`
+	Requests            int                `json:"requests,omitempty"`
+	CanManagePricing    bool               `json:"can_manage_pricing"`
 }
 
 type aigatewayKeyInfoFlat struct {
@@ -311,6 +312,25 @@ func fetchKeyInfoFull(ctx context.Context, key string) (aigatewayKeyInfoFull, in
 	return out, status, nil
 }
 
+// aigatewayPricingAdminAliasHash is the SHA-256 (hex) of the single key alias
+// allowed to manage pricing (download/upload CSV). The raw alias is never
+// stored as a plaintext literal in source/binary; regenerate with:
+//
+//	printf '%s' '<alias>' | shasum -a 256
+const aigatewayPricingAdminAliasHash = "da38b9b0a8a628e239361f666aae3bed4d7e725fc4464fe69dfcf16ca9e03d05"
+
+// aigatewayIsPricingManager reports whether the given key alias (returned by the
+// gateway /key/info) is the pricing-manager alias. The check runs server-side
+// against the authoritative alias from the gateway, so a browser user cannot
+// spoof it or flip the flag from the frontend bundle.
+func aigatewayIsPricingManager(alias string) bool {
+	if alias == "" {
+		return false
+	}
+	sum := sha256.Sum256([]byte(alias))
+	return fmt.Sprintf("%x", sum) == aigatewayPricingAdminAliasHash
+}
+
 // handleAIGatewayKeyInfo relays /key/info and returns the enriched key view.
 func (s *Server) handleAIGatewayKeyInfo(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
@@ -328,6 +348,7 @@ func (s *Server) handleAIGatewayKeyInfo(w http.ResponseWriter, r *http.Request) 
 		writeRelayError(w, status, nil, err)
 		return
 	}
+	info.CanManagePricing = aigatewayIsPricingManager(info.KeyAlias)
 	writeJSON(w, http.StatusOK, info)
 }
 

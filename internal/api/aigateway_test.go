@@ -264,6 +264,43 @@ func TestHandleAIGatewayKeyInfoNoKeyAndKeySet(t *testing.T) {
 	if !full.Configured || full.KeyAlias != "prod" || full.Spend != 4 || full.MaxBudget != 40 || full.BudgetDuration != "30d" {
 		t.Errorf("full=%+v", full)
 	}
+	// pricing-manager alias -> can_manage_pricing true; other alias -> false
+	fakeAIGatewayRoute(t, "/key/info", `{"key_name":"adm","key_alias":"121005119","spend":0}`, http.StatusOK)
+	req3 := httptest.NewRequest(http.MethodGet, "/api/aigateway/keyinfo", nil)
+	req3.Header.Set("Authorization", "Bearer sk-test")
+	rec3 := httptest.NewRecorder()
+	s.handleAIGatewayKeyInfo(rec3, req3)
+	var adm aigatewayKeyInfoFull
+	if err := json.Unmarshal(rec3.Body.Bytes(), &adm); err != nil {
+		t.Fatalf("decode admin: %v", err)
+	}
+	if !adm.CanManagePricing {
+		t.Errorf("pricing manager alias: can_manage_pricing=false want true")
+	}
+
+	fakeAIGatewayRoute(t, "/key/info", `{"key_name":"u","key_alias":"nvidia-dgx","spend":0}`, http.StatusOK)
+	req4 := httptest.NewRequest(http.MethodGet, "/api/aigateway/keyinfo", nil)
+	req4.Header.Set("Authorization", "Bearer sk-test")
+	rec4 := httptest.NewRecorder()
+	s.handleAIGatewayKeyInfo(rec4, req4)
+	var other aigatewayKeyInfoFull
+	if err := json.Unmarshal(rec4.Body.Bytes(), &other); err != nil {
+		t.Fatalf("decode other: %v", err)
+	}
+	if other.CanManagePricing {
+		t.Errorf("non-manager alias: can_manage_pricing=true want false")
+	}
+}
+
+func TestAIGatewayIsPricingManager(t *testing.T) {
+	if !aigatewayIsPricingManager("121005119") {
+		t.Errorf("pricing manager alias should match")
+	}
+	for _, a := range []string{"", "nvidia-dgx", "prod", "12100511"} {
+		if aigatewayIsPricingManager(a) {
+			t.Errorf("alias %q should NOT be a pricing manager", a)
+		}
+	}
 }
 
 func TestHandleAIGatewayProxyPassthroughAnd403(t *testing.T) {
