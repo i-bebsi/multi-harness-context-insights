@@ -53,6 +53,7 @@ const detailPre: CSSProperties = {
   overflow: 'auto',
 }
 const MAX_DETAIL = 20000
+const LOGS_PAGE_SIZE = 20
 function renderContent(v: unknown): ReactNode {
   const cap = (s: string) => (s.length > MAX_DETAIL ? s.slice(0, MAX_DETAIL) + '\n… (terpotong)' : s)
   if (v == null) return <em style={{ opacity: 0.7 }}>— (tidak ada)</em>
@@ -240,7 +241,7 @@ export default function ModelsView() {
 
     // spend logs (/spend/logs/v2, paginated; Bearer scopes to caller's logs)
     setLogsLoading(true)
-    fetch('api/aigateway/logs?page=' + logsPage + '&page_size=20', {
+    fetch('api/aigateway/logs?page=' + logsPage + '&page_size=' + LOGS_PAGE_SIZE, {
       signal: controller.signal,
       headers: { Authorization: 'Bearer ' + stored },
     })
@@ -454,14 +455,14 @@ export default function ModelsView() {
             <table className="pricing-table">
               <thead>
                 <tr>
-                  <th>Request ID</th>
+                  <th className="idx">No.</th>
+                  <th>Time</th>
                   <th>Model</th>
-                  <th>Call type</th>
                   <th>Tokens</th>
                   <th>Spend</th>
-                  <th>Time</th>
                   <th>Duration</th>
-                  <th>Metadata</th>
+                  <th>Call type</th>
+                  <th>Request ID</th>
                 </tr>
               </thead>
               <tbody>
@@ -492,28 +493,24 @@ export default function ModelsView() {
                   return (
                     <Fragment key={i}>
                       <tr onClick={() => setExpanded(open ? null : i)} style={{ cursor: 'pointer' }}>
+                        <td className="idx">{(logsPage - 1) * LOGS_PAGE_SIZE + i + 1}</td>
+                        <td className="muted small">{time}</td>
+                        <td><code>{model}</code></td>
+                        <td>{tokensCell}</td>
+                        <td className="muted small">{spend}</td>
+                        <td className="muted small">{duration}</td>
+                        <td className="muted small">{callType}</td>
                         <td>
                           {asStr(pick(r, 'request_id')) || '—'}{' '}
                           <span className="muted">{open ? '▾' : '▸'}</span>
                         </td>
-                        <td><code>{model}</code></td>
-                        <td className="muted small">{callType}</td>
-                        <td>{tokensCell}</td>
-                        <td className="muted small">{spend}</td>
-                        <td className="muted small">{time}</td>
-                        <td className="muted small">{duration}</td>
-                        <td className="muted small">{cellVal(pick(r, 'metadata'), 160)}</td>
                       </tr>
                       {open && (
                         <tr>
                           <td colSpan={8} style={{ background: 'rgba(127,127,127,0.06)' }}>
                             <div style={{ margin: '4px 0' }}>
-                              <strong>Prompt / messages:</strong>
-                              {renderContent(pick(r, 'messages'))}
-                            </div>
-                            <div style={{ margin: '8px 0 4px' }}>
-                              <strong>Response:</strong>
-                              {renderContent(pick(r, 'response'))}
+                              <strong>Metadata:</strong>
+                              {renderContent(pick(r, 'metadata'))}
                             </div>
                           </td>
                         </tr>
