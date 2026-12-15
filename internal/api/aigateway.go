@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"sort"
 	"strings"
+	"time"
 )
 
 // aigatewayBase is the AIGateway root. Spend and key-info endpoints live at the
@@ -403,9 +404,14 @@ func (s *Server) handleAIGatewayLogs(w http.ResponseWriter, r *http.Request) {
 	q.Set("page_size", pageSize)
 	if v := r.URL.Query().Get("start_date"); v != "" {
 		q.Set("start_date", v)
+	} else {
+		// /spend/logs/v2 requires start_date & end_date; default to last 30 days.
+		q.Set("start_date", time.Now().AddDate(0, 0, -30).Format("2006-01-02 15:04:05"))
 	}
 	if v := r.URL.Query().Get("end_date"); v != "" {
 		q.Set("end_date", v)
+	} else {
+		q.Set("end_date", time.Now().Format("2006-01-02 15:04:05"))
 	}
 	body, status, err := aigatewayRequest(r.Context(), http.MethodGet, key, "/spend/logs/v2", q)
 	writeRelayError(w, status, body, err)

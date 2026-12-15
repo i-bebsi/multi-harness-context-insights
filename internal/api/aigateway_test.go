@@ -351,6 +351,9 @@ func TestHandleAIGatewayLogsV2(t *testing.T) {
 	if got.Get("api_key") != "" {
 		t.Errorf("api_key should be omitted (Bearer scopes to caller): %v", got)
 	}
+	if got.Get("start_date") == "" || got.Get("end_date") == "" {
+		t.Errorf("start_date/end_date defaults not set: %v", got)
+	}
 	if !strings.Contains(rec.Body.String(), "gpt-4o") {
 		t.Errorf("body=%q", rec.Body.String())
 	}
