@@ -34,6 +34,17 @@ const tsMs = (v: unknown): number | null => {
   const t = Date.parse(String(v))
   return Number.isNaN(t) ? null : t
 }
+const trunc = (s: string, n = 140) => (s.length > n ? s.slice(0, n) + '…' : s)
+const cellVal = (v: unknown, n = 140): string => {
+  if (v == null) return '—'
+  if (typeof v === 'string') return trunc(v.trim() === '' ? '—' : v, n)
+  if (typeof v === 'number' || typeof v === 'boolean') return String(v)
+  try {
+    return trunc(JSON.stringify(v), n)
+  } catch {
+    return trunc(String(v), n)
+  }
+}
 
 // gatewayJSON: parse OK JSON, or throw with the gateway's error body so the UI
 // shows WHY (e.g. 403 allowed_routes, 500 detail) instead of just the status.
@@ -380,21 +391,31 @@ export default function ModelsView() {
             <table className="pricing-table">
               <thead>
                 <tr>
+                  <th>Request ID</th>
                   <th>Model</th>
+                  <th>Call type</th>
                   <th>Tokens</th>
-                  <th>Cost</th>
+                  <th>Spend</th>
                   <th>Time</th>
                   <th>Duration</th>
                   <th>TTFT</th>
+                  <th>Metadata</th>
+                  <th>Response</th>
                 </tr>
               </thead>
               <tbody>
                 {logs.map((r, i) => {
                   const model = asStr(pick(r, 'model', 'model_name')) || '—'
-                  const cost = asNum(pick(r, 'cost', 'total_cost', 'spend'))
-                  const tok =
-                    asNum(pick(r, 'total_tokens')) ||
-                    asNum(pick(r, 'completion_tokens')) + asNum(pick(r, 'prompt_tokens'))
+                  const callType = asStr(pick(r, 'call_type')) || '—'
+                  const promptTok = asNum(pick(r, 'prompt_tokens'))
+                  const completionTok = asNum(pick(r, 'completion_tokens'))
+                  const totalTok = asNum(pick(r, 'total_tokens')) || promptTok + completionTok
+                  const tokensCell =
+                    totalTok > 0 || promptTok || completionTok
+                      ? `${fmtInt(totalTok)}${promptTok || completionTok ? ` (p ${fmtInt(promptTok)} / c ${fmtInt(completionTok)})` : ''}`
+                      : '—'
+                  const spendRaw = pick(r, 'spend', 'cost', 'total_cost')
+                  const spend = spendRaw == null ? '—' : fmtCost2(asNum(spendRaw))
                   const startMs = tsMs(pick(r, 'startTime', 'start_time', 'created_at'))
                   const endMs = tsMs(pick(r, 'endTime', 'end_time'))
                   const time = startMs == null ? '—' : new Date(startMs).toLocaleString()
@@ -410,14 +431,16 @@ export default function ModelsView() {
                   const ttft = ttftRaw == null ? '—' : typeof ttftRaw === 'number' ? fmtDuration(ttftRaw) : asStr(ttftRaw)
                   return (
                     <tr key={i}>
-                      <td>
-                        <code>{model}</code>
-                      </td>
-                      <td>{fmtInt(tok)}</td>
-                      <td>{fmtCost2(cost)}</td>
+                      <td className="muted small">{cellVal(pick(r, 'request_id'), 24)}</td>
+                      <td><code>{model}</code></td>
+                      <td className="muted small">{callType}</td>
+                      <td>{tokensCell}</td>
+                      <td className="muted small">{spend}</td>
                       <td className="muted small">{time}</td>
                       <td className="muted small">{duration}</td>
                       <td className="muted small">{ttft}</td>
+                      <td className="muted small">{cellVal(pick(r, 'metadata'), 160)}</td>
+                      <td className="muted small">{cellVal(pick(r, 'response'), 200)}</td>
                     </tr>
                   )
                 })}
