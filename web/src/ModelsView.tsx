@@ -41,6 +41,65 @@ const MODEL_ALIASES: Record<string, string> = {
 }
 const displayModel = (m: string) => MODEL_ALIASES[m] ?? m
 
+type RekapModel = {
+  model: string
+  requests: number
+  promptTok: number
+  completionTok: number
+  totalTok: number
+  spend: number
+}
+type Rekap = {
+  requests: number
+  totalTokens: number
+  totalSpend: number
+  avgTokensPerRequest: number
+  avgSpendPerRequest: number
+  topModel: string
+  topModelByTokens: string
+  byModel: RekapModel[]
+}
+
+// Rekap the full Spend logs: totals + per-model breakdown. Sorted by requests
+// (ties broken by tokens) so "most used" is deterministic.
+const aggregateLogs = (rows: LogsRow[]): Rekap => {
+  const map = new Map<string, RekapModel>()
+  let requests = 0
+  let totalTokens = 0
+  let totalSpend = 0
+  for (const r of rows) {
+    requests++
+    const model = asStr(pick(r, 'model', 'model_name')) || '—'
+    const promptTok = asNum(pick(r, 'prompt_tokens'))
+    const completionTok = asNum(pick(r, 'completion_tokens'))
+    const totalTok = asNum(pick(r, 'total_tokens')) || promptTok + completionTok
+    const spendRaw = pick(r, 'spend', 'cost', 'total_cost')
+    const spend = spendRaw == null ? 0 : asNum(spendRaw)
+    totalTokens += totalTok
+    totalSpend += spend
+    const cur = map.get(model) ?? { model, requests: 0, promptTok: 0, completionTok: 0, totalTok: 0, spend: 0 }
+    cur.requests++
+    cur.promptTok += promptTok
+    cur.completionTok += completionTok
+    cur.totalTok += totalTok
+    cur.spend += spend
+    map.set(model, cur)
+  }
+  const byModel = [...map.values()].sort((a, b) => b.requests - a.requests || b.totalTok - a.totalTok)
+  const topModel = byModel[0]?.model ?? '—'
+  const topModelByTokens = [...map.values()].sort((a, b) => b.totalTok - a.totalTok)[0]?.model ?? '—'
+  return {
+    requests,
+    totalTokens,
+    totalSpend,
+    avgTokensPerRequest: requests ? totalTokens / requests : 0,
+    avgSpendPerRequest: requests ? totalSpend / requests : 0,
+    topModel,
+    topModelByTokens,
+    byModel,
+  }
+}
+
 
 // gatewayJSON: parse OK JSON, or throw with the gateway's error body so the UI
 // shows WHY (e.g. 403 allowed_routes, 500 detail) instead of just the status.
@@ -95,6 +154,7 @@ export default function ModelsView({
   const [healthSummary, setHealthSummary] = useState('')
   const [modelChecking, setModelChecking] = useState<Record<string, boolean>>({})
   const [detailModel, setDetailModel] = useState<string | null>(null)
+  const [rekap, setRekap] = useState<Rekap | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -213,6 +273,49 @@ export default function ModelsView({
 
     return () => controller.abort()
   }, [keyVer, logsPage, onCanManagePricing])
+
+  // Rekap: pull ALL spend-log pages (parallel, capped) and aggregate them, so
+  // the summary cards reflect the full history, not just the current page.
+  useEffect(() => {
+    const stored = localStorage.getItem('aci-aigateway-key') ?? ''
+    if (!stored) {
+      setRekap(null)
+      return
+    }
+    const controller = new AbortController()
+    const headers = { Authorization: 'Bearer ' + stored }
+    ;(async () => {
+      try {
+        const collect = (d: unknown): LogsRow[] => {
+          const rows: unknown = Array.isArray(d) ? d : (d as Record<string, unknown> | null)?.data ?? []
+          return Array.isArray(rows) ? (rows as LogsRow[]) : []
+        }
+        const firstRes = await fetch(`api/aigateway/logs?page=1&page_size=${LOGS_PAGE_SIZE}`, {
+          signal: controller.signal,
+          headers,
+        })
+        const first = (await gatewayJSON(firstRes)) as Record<string, unknown>
+        const firstRows = collect(first)
+        const totalPages = typeof first?.total_pages === 'number' ? first.total_pages : firstRows.length < LOGS_PAGE_SIZE ? 1 : 0
+        const cap = Math.min(Math.max(totalPages, 1), 200)
+        const all: LogsRow[] = [...firstRows]
+        if (cap > 1) {
+          const rest = await Promise.all(
+            Array.from({ length: cap - 1 }, (_, i) =>
+              fetch(`api/aigateway/logs?page=${i + 2}&page_size=${LOGS_PAGE_SIZE}`, { signal: controller.signal, headers })
+                .then((r) => gatewayJSON(r))
+                .then(collect),
+            ),
+          )
+          for (const a of rest) all.push(...a)
+        }
+        setRekap(aggregateLogs(all))
+      } catch (e: any) {
+        if (e?.name !== 'AbortError') setRekap(null)
+      }
+    })()
+    return () => controller.abort()
+  }, [keyVer])
 
   function saveKey() {
     const v = keyInput.trim()
@@ -447,6 +550,73 @@ export default function ModelsView({
         </div>
           </div>
       </div>
+
+      {rekap && (
+        <div className="panel" style={{ marginTop: '1rem' }}>
+          <div className="panel-head">
+            <h2>Spend rekap</h2>
+            <span className="muted">{fmtInt(rekap.requests)} requests · rekap semua logs</span>
+          </div>
+          <div className="grid three">
+            <div className="kpi">
+              <span className="kpi-label">Model paling sering</span>
+              <strong>{displayModel(rekap.topModel)}</strong>
+              <span className="kpi-sub">paling banyak request</span>
+            </div>
+            <div className="kpi">
+              <span className="kpi-label">Total token</span>
+              <strong>{fmtInt(rekap.totalTokens)}</strong>
+              <span className="kpi-sub">{fmtInt(rekap.requests)} request</span>
+            </div>
+            <div className="kpi">
+              <span className="kpi-label">Total spend</span>
+              <strong>{fmtCost(rekap.totalSpend)}</strong>
+              <span className="kpi-sub">rata {fmtCost(rekap.avgSpendPerRequest)}/request</span>
+            </div>
+            <div className="kpi">
+              <span className="kpi-label">Rata-rata token/request</span>
+              <strong>{fmtInt(Math.round(rekap.avgTokensPerRequest))}</strong>
+              <span className="kpi-sub">rata rata pemakaian</span>
+            </div>
+            <div className="kpi">
+              <span className="kpi-label">Model terbanyak token</span>
+              <strong>{displayModel(rekap.topModelByTokens)}</strong>
+              <span className="kpi-sub">paling banyak token</span>
+            </div>
+            <div className="kpi">
+              <span className="kpi-label">Jumlah model</span>
+              <strong>{fmtInt(rekap.byModel.length)}</strong>
+              <span className="kpi-sub">{fmtInt(rekap.requests)} request total</span>
+            </div>
+          </div>
+          <div className="table-wrap" style={{ marginTop: '0.75rem' }}>
+            <table className="pricing-table">
+              <thead>
+                <tr>
+                  <th>Model</th>
+                  <th className="num">Requests</th>
+                  <th className="num">Prompt tok</th>
+                  <th className="num">Completion tok</th>
+                  <th className="num">Total token</th>
+                  <th className="num">Spend</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rekap.byModel.map((m) => (
+                  <tr key={m.model}>
+                    <td><code>{displayModel(m.model)}</code></td>
+                    <td className="num">{fmtInt(m.requests)}</td>
+                    <td className="num">{fmtInt(m.promptTok)}</td>
+                    <td className="num">{fmtInt(m.completionTok)}</td>
+                    <td className="num">{fmtInt(m.totalTok)}</td>
+                    <td className="num">{fmtCost2(m.spend)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       <div className="panel" style={{ marginTop: '1rem' }}>
         <div className="panel-head">
