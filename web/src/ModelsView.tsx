@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { fmtCost2, fmtInt, fmtPct, fmtPrice } from './format'
+import { fmtCost2, fmtDuration, fmtInt, fmtPct, fmtPrice } from './format'
 
 type ModelsResponse = {
   configured: boolean
@@ -27,6 +27,12 @@ const asStr = (v: unknown) => (typeof v === 'string' ? v : v == null ? '' : Stri
 const pick = (row: LogsRow, ...keys: string[]) => {
   for (const k of keys) if (row[k] != null) return row[k]
   return undefined
+}
+const tsMs = (v: unknown): number | null => {
+  if (v == null || v === '') return null
+  if (typeof v === 'number') return v > 1e11 ? v : v * 1000 // ms vs s
+  const t = Date.parse(String(v))
+  return Number.isNaN(t) ? null : t
 }
 
 // gatewayJSON: parse OK JSON, or throw with the gateway's error body so the UI
@@ -378,6 +384,8 @@ export default function ModelsView() {
                   <th>Tokens</th>
                   <th>Cost</th>
                   <th>Time</th>
+                  <th>Duration</th>
+                  <th>TTFT</th>
                 </tr>
               </thead>
               <tbody>
@@ -387,13 +395,19 @@ export default function ModelsView() {
                   const tok =
                     asNum(pick(r, 'total_tokens')) ||
                     asNum(pick(r, 'completion_tokens')) + asNum(pick(r, 'prompt_tokens'))
-                  const raw = pick(r, 'created_at', 'start_time', 'end_time')
-                  const time =
-                    raw == null || raw === ''
-                      ? '—'
-                      : typeof raw === 'number'
-                        ? new Date(raw * 1000).toLocaleString()
-                        : asStr(raw)
+                  const startMs = tsMs(pick(r, 'startTime', 'start_time', 'created_at'))
+                  const endMs = tsMs(pick(r, 'endTime', 'end_time'))
+                  const time = startMs == null ? '—' : new Date(startMs).toLocaleString()
+                  const durSec =
+                    startMs != null && endMs != null
+                      ? (endMs - startMs) / 1000
+                      : (() => {
+                          const d = pick(r, 'response_time', 'latency', 'duration')
+                          return typeof d === 'number' ? d : null
+                        })()
+                  const duration = durSec != null ? fmtDuration(durSec) : '—'
+                  const ttftRaw = pick(r, 'ttft', 'time_to_first_token', 'response_time', 'latency')
+                  const ttft = ttftRaw == null ? '—' : typeof ttftRaw === 'number' ? fmtDuration(ttftRaw) : asStr(ttftRaw)
                   return (
                     <tr key={i}>
                       <td>
@@ -402,6 +416,8 @@ export default function ModelsView() {
                       <td>{fmtInt(tok)}</td>
                       <td>{fmtCost2(cost)}</td>
                       <td className="muted small">{time}</td>
+                      <td className="muted small">{duration}</td>
+                      <td className="muted small">{ttft}</td>
                     </tr>
                   )
                 })}
