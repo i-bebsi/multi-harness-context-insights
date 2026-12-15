@@ -371,7 +371,7 @@ export default function ModelsView({
               <tr>
                 <th className="idx">No.</th>
                 <th>Model</th>
-                <th>Health</th>
+                <th className="num">Health</th>
               </tr>
             </thead>
             <tbody>
@@ -383,7 +383,7 @@ export default function ModelsView({
                     <td>
                       <code>{displayModel(m)}</code>
                     </td>
-                    <td>
+                    <td className="num">
                       <span className="health-row">
                         <button
                           className="btn-small"
