@@ -180,3 +180,121 @@ func TestHandleAIGatewayModelsNoKey(t *testing.T) {
 		t.Error("models is nil; want empty non-nil []")
 	}
 }
+
+// fakeAIGatewayRoute serves one path with a fixed body/status and points
+// aigatewayBase at it (generic helper for the new proxies).
+func fakeAIGatewayRoute(t *testing.T, path string, body string, status int) {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != path {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		w.Write([]byte(body))
+	}))
+	t.Cleanup(srv.Close)
+	old := aigatewayBase
+	aigatewayBase = srv.URL
+	t.Cleanup(func() { aigatewayBase = old })
+}
+
+func TestKeyInfoFullShapes(t *testing.T) {
+	cases := []struct {
+		name      string
+		body      string
+		wantAlias string
+		wantSpend float64
+		wantMax   float64
+		wantDur   string
+		wantReset string
+	}{
+		{"wrapped budget fields", `{"info":{"key_name":"k","key_alias":"a","spend":3.5,"max_budget":50,"budget_duration":"30d","budget_reset_at":"2026-12-31T00:00:00Z","requests":42}}`, "a", 3.5, 50, "30d", "2026-12-31T00:00:00Z"},
+		{"flat budget fields", `{"key_name":"k","key_alias":"b","spend":1,"max_budget":100,"budget_duration":"7d","budget_reset_at":"2026-12-20T00:00:00Z"}`, "b", 1, 100, "7d", "2026-12-20T00:00:00Z"},
+		{"missing budget fields", `{"key_name":"k","spend":2,"max_budget":0}`, "k", 2, 0, "", ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			fakeAIGatewayRoute(t, "/key/info", c.body, http.StatusOK)
+			info, status, err := fetchKeyInfoFull(context.Background(), "sk-test")
+			if err != nil {
+				t.Fatalf("fetchKeyInfoFull: %v", err)
+			}
+			if status != http.StatusOK || !info.Configured {
+				t.Fatalf("status=%d configured=%v want 200/true", status, info.Configured)
+			}
+			if info.KeyAlias != c.wantAlias || info.Spend != c.wantSpend || info.MaxBudget != c.wantMax || info.BudgetDuration != c.wantDur || info.BudgetResetAt != c.wantReset {
+				t.Errorf("got alias=%q spend=%v max=%v dur=%q reset=%q; want alias=%q spend=%v max=%v dur=%q reset=%q", info.KeyAlias, info.Spend, info.MaxBudget, info.BudgetDuration, info.BudgetResetAt, c.wantAlias, c.wantSpend, c.wantMax, c.wantDur, c.wantReset)
+			}
+		})
+	}
+}
+
+func TestHandleAIGatewayKeyInfoNoKeyAndKeySet(t *testing.T) {
+	s := &Server{}
+	// no key -> configured false
+	req := httptest.NewRequest(http.MethodGet, "/api/aigateway/keyinfo", nil)
+	rec := httptest.NewRecorder()
+	s.handleAIGatewayKeyInfo(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("no-key status=%d want 200", rec.Code)
+	}
+	var empty aigatewayKeyInfoFull
+	if err := json.Unmarshal(rec.Body.Bytes(), &empty); err != nil || empty.Configured {
+		t.Fatalf("no-key: want configured=false, got %v (%v)", empty.Configured, rec.Body.String())
+	}
+	// key set -> enriched from /key/info
+	fakeAIGatewayRoute(t, "/key/info", `{"info":{"key_name":"k","key_alias":"prod","spend":4,"max_budget":40,"budget_duration":"30d"}}`, http.StatusOK)
+	req2 := httptest.NewRequest(http.MethodGet, "/api/aigateway/keyinfo", nil)
+	req2.Header.Set("Authorization", "Bearer sk-test")
+	rec2 := httptest.NewRecorder()
+	s.handleAIGatewayKeyInfo(rec2, req2)
+	if rec2.Code != http.StatusOK {
+		t.Fatalf("key status=%d want 200", rec2.Code)
+	}
+	var full aigatewayKeyInfoFull
+	if err := json.Unmarshal(rec2.Body.Bytes(), &full); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if !full.Configured || full.KeyAlias != "prod" || full.Spend != 4 || full.MaxBudget != 40 || full.BudgetDuration != "30d" {
+		t.Errorf("full=%+v", full)
+	}
+}
+
+func TestHandleAIGatewayProxyPassthroughAnd403(t *testing.T) {
+	s := &Server{}
+	// health 200 passthrough
+	fakeAIGatewayRoute(t, "/key/health", `{"status":"ok"}`, http.StatusOK)
+	req := httptest.NewRequest(http.MethodGet, "/api/aigateway/health", nil)
+	req.Header.Set("Authorization", "Bearer sk-test")
+	rec := httptest.NewRecorder()
+	s.handleAIGatewayKeyHealth(rec, req)
+	if rec.Code != http.StatusOK || rec.Body.String() != `{"status":"ok"}` {
+		t.Errorf("health 200: code=%d body=%q", rec.Code, rec.Body.String())
+	}
+	// health 403 propagated (key not allowed the route)
+	fakeAIGatewayRoute(t, "/key/health", `{"detail":"forbidden"}`, http.StatusForbidden)
+	rec2 := httptest.NewRecorder()
+	s.handleAIGatewayKeyHealth(rec2, req)
+	if rec2.Code != http.StatusForbidden {
+		t.Errorf("health 403: code=%d want 403", rec2.Code)
+	}
+	var errBody map[string]string
+	if err := json.Unmarshal(rec2.Body.Bytes(), &errBody); err != nil {
+		t.Fatalf("decode error: %v", err)
+	}
+	// spend/logs no key -> configured false, no gateway call
+	req3 := httptest.NewRequest(http.MethodGet, "/api/aigateway/spend", nil)
+	rec3 := httptest.NewRecorder()
+	s.handleAIGatewaySpend(rec3, req3)
+	if rec3.Code != http.StatusOK {
+		t.Errorf("spend no-key code=%d want 200", rec3.Code)
+	}
+	req4 := httptest.NewRequest(http.MethodGet, "/api/aigateway/logs?start_date=2026-12-01", nil)
+	rec4 := httptest.NewRecorder()
+	s.handleAIGatewayLogs(rec4, req4)
+	if rec4.Code != http.StatusOK {
+		t.Errorf("logs no-key code=%d want 200", rec4.Code)
+	}
+}
