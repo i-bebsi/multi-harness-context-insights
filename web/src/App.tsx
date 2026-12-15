@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Session, fmtInt, fmtPrice, rangeQuery, rangeLabel } from './format'
 import OverviewV2 from './OverviewV2'
 import ModelsView from './ModelsView'
-import TracesView from './TracesView'
 import InfoModal from './InfoModal'
 import SessionCard from './SessionCard'
 
@@ -247,7 +246,7 @@ export default function App() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [live, setLive] = useState(false)
-  const [view, setView] = useState<'overview' | 'models' | 'traces'>('overview')
+  const [view, setView] = useState<'overview' | 'models'>('overview')
   const [pricing, setPricing] = useState<PricingTable | null>(null)
   const [pricingLoading, setPricingLoading] = useState(false)
   const [pricingError, setPricingError] = useState('')
@@ -484,7 +483,6 @@ export default function App() {
           <div className="view-switch" role="group" aria-label="View">
             <button className={view === 'overview' ? 'active' : ''} onClick={() => setView('overview')}>Overview</button>
             <button className={view === 'models' ? 'active' : ''} onClick={() => setView('models')}>Models</button>
-            <button className={view === 'traces' ? 'active' : ''} onClick={() => setView('traces')}>Traces</button>
           </div>
           <span className={`live-pill ${live ? 'on' : ''}`}>{live ? 'Live' : 'Polling'}</span>
           {view === 'overview' && (
@@ -595,8 +593,6 @@ export default function App() {
             onUploadFile={uploadPricingFile}
           />
         </>
-      ) : view === 'traces' ? (
-        <TracesView />
       ) : (
         <OverviewV2
           range={range}
