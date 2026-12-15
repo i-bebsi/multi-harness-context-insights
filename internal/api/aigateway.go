@@ -387,17 +387,27 @@ func (s *Server) handleAIGatewayLogs(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"configured": false})
 		return
 	}
-	// LiteLLM /spend/logs (v1): filter by api_key + optional date window.
-	// v1 does NOT take limit/page (that is /spend/logs/v2). Do not forward those.
+	// LiteLLM /spend/logs/v2 (paginated). v1 /spend/logs is deprecated and
+	// returns 500 for virtual keys. No api_key param: the Bearer key scopes the
+	// query to the caller's own logs (non-admins are scoped to their own key).
 	q := url.Values{}
-	q.Set("api_key", key)
+	page := r.URL.Query().Get("page")
+	if page == "" {
+		page = "1"
+	}
+	q.Set("page", page)
+	pageSize := r.URL.Query().Get("page_size")
+	if pageSize == "" {
+		pageSize = "20"
+	}
+	q.Set("page_size", pageSize)
 	if v := r.URL.Query().Get("start_date"); v != "" {
 		q.Set("start_date", v)
 	}
 	if v := r.URL.Query().Get("end_date"); v != "" {
 		q.Set("end_date", v)
 	}
-	body, status, err := aigatewayRequest(r.Context(), http.MethodGet, key, "/spend/logs", q)
+	body, status, err := aigatewayRequest(r.Context(), http.MethodGet, key, "/spend/logs/v2", q)
 	writeRelayError(w, status, body, err)
 }
 

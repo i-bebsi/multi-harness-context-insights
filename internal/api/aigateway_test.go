@@ -321,16 +321,16 @@ func TestHandleAIGatewayKeyHealthPost(t *testing.T) {
 	}
 }
 
-func TestHandleAIGatewayLogsApiKeyNoLimitPage(t *testing.T) {
+func TestHandleAIGatewayLogsV2(t *testing.T) {
 	var got url.Values
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/spend/logs" {
+		if r.URL.Path != "/spend/logs/v2" {
 			http.NotFound(w, r)
 			return
 		}
 		got = r.URL.Query()
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`[{"model":"gpt-4o","cost":0.1,"total_tokens":100}]`))
+		w.Write([]byte(`{"data":[{"model":"gpt-4o","cost":0.1,"total_tokens":100}],"total":1,"page":2,"page_size":5,"total_pages":3}`))
 	}))
 	t.Cleanup(srv.Close)
 	old := aigatewayBase
@@ -338,18 +338,18 @@ func TestHandleAIGatewayLogsApiKeyNoLimitPage(t *testing.T) {
 	t.Cleanup(func() { aigatewayBase = old })
 
 	s := &Server{}
-	req := httptest.NewRequest(http.MethodGet, "/api/aigateway/logs?limit=20&page=1", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/aigateway/logs?page=2&page_size=5", nil)
 	req.Header.Set("Authorization", "Bearer sk-test-key")
 	rec := httptest.NewRecorder()
 	s.handleAIGatewayLogs(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("logs code=%d want 200", rec.Code)
 	}
-	if got.Get("api_key") != "sk-test-key" {
-		t.Errorf("api_key=%q want sk-test-key", got.Get("api_key"))
+	if got.Get("page") != "2" || got.Get("page_size") != "5" {
+		t.Errorf("page/page_size not forwarded: %v", got)
 	}
-	if got.Get("limit") != "" || got.Get("page") != "" {
-		t.Errorf("limit/page forwarded to v1 /spend/logs: %v", got)
+	if got.Get("api_key") != "" {
+		t.Errorf("api_key should be omitted (Bearer scopes to caller): %v", got)
 	}
 	if !strings.Contains(rec.Body.String(), "gpt-4o") {
 		t.Errorf("body=%q", rec.Body.String())
