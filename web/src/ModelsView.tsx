@@ -542,6 +542,35 @@ export default function ModelsView({
       </div>
       <div className="panel" style={{ marginTop: '0' }}>
           <div className="panel-head">
+            <h2>Model Usage</h2>
+          </div>
+        <div className="keycard-row">
+          <span className="k-label">Most-used model</span>
+          <span className="k-value mono">{rekap ? displayModel(rekap.topModel) : '—'}</span>
+        </div>
+        <div className="keycard-row">
+          <span className="k-label">Avg tokens/request</span>
+          <span className="k-value">{rekap ? fmtInt(Math.round(rekap.avgTokensPerRequest)) : '—'}</span>
+        </div>
+        <div className="keycard-row">
+          <span className="k-label">Top model by tokens</span>
+          <span className="k-value mono">{rekap ? displayModel(rekap.topModelByTokens) : '—'}</span>
+        </div>
+        <div className="keycard-row">
+          <span className="k-label">Total tokens</span>
+          <span className="k-value">{rekap ? fmtInt(rekap.totalTokens) : '—'}</span>
+        </div>
+        <div className="keycard-row">
+          <span className="k-label">Top model by spend</span>
+          <span className="k-value mono">{rekap ? displayModel(rekap.topModelBySpend) : '—'}</span>
+        </div>
+        <div className="keycard-row last">
+          <span className="k-label">Total spend</span>
+          <span className="k-value">{rekap ? fmtCost(rekap.totalSpend) : '—'}</span>
+        </div>
+      </div>
+      <div className="panel" style={{ marginTop: '0' }}>
+          <div className="panel-head">
             <h2>Key info</h2>
           </div>
         <div className="keycard-row">

@@ -1026,9 +1026,11 @@ tr:last-child td {
 .health-row { display: inline-flex; align-items: center; gap: 6px; }
 .models-row { display: flex; flex-direction: row; gap: 1rem; align-items: stretch; }
 .models-row > .panel:first-child { flex: 1 1 auto; min-width: 0; }
+.models-row > .panel:nth-child(2) { flex: 0 0 270px; min-width: 0; }
 .models-row > .panel:last-child { flex: 0 0 400px; }
 @media (max-width: 900px) {
   .models-row { flex-direction: column; }
+  .models-row > .panel:nth-child(2),
   .models-row > .panel:last-child { flex: 0 0 auto; width: 100%; }
 }
 .health-icon {
