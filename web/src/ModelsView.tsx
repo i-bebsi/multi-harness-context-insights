@@ -78,6 +78,8 @@ export default function ModelsView() {
   const [proxyError, setProxyError] = useState('')
 
   const [logs, setLogs] = useState<LogsRow[]>([])
+  const [logsPage, setLogsPage] = useState(1)
+  const [logsPages, setLogsPages] = useState<number | null>(null)
   const [logsLoading, setLogsLoading] = useState(false)
   const [logsError, setLogsError] = useState('')
 
@@ -99,6 +101,8 @@ export default function ModelsView() {
       setLogs([])
       setLogsError('')
       setLogsLoading(false)
+      setLogsPage(1)
+      setLogsPages(null)
       return () => controller.abort()
     }
     setModelsLoading(true)
@@ -158,16 +162,18 @@ export default function ModelsView() {
         }
       })
 
-    // spend logs (/spend/logs v1, backend filters by api_key; no paging)
+    // spend logs (/spend/logs/v2, paginated; Bearer scopes to caller's logs)
     setLogsLoading(true)
-    fetch('api/aigateway/logs', {
+    fetch('api/aigateway/logs?page=' + logsPage + '&page_size=20', {
       signal: controller.signal,
       headers: { Authorization: 'Bearer ' + stored },
     })
       .then((r) => gatewayJSON(r))
       .then((d) => {
-        const rows: unknown = Array.isArray(d) ? d : (d as Record<string, unknown> | null)?.data ?? (d as Record<string, unknown> | null)?.logs ?? []
+        const env = d as Record<string, unknown> | null
+        const rows: unknown = Array.isArray(d) ? d : env?.data ?? []
         setLogs(Array.isArray(rows) ? (rows as LogsRow[]) : [])
+        setLogsPages(typeof env?.total_pages === 'number' ? (env.total_pages as number) : null)
         setLogsError('')
       })
       .catch((e: Error) => {
@@ -195,7 +201,7 @@ export default function ModelsView() {
       })
 
     return () => controller.abort()
-  }, [keyVer])
+  }, [keyVer, logsPage])
 
   function saveKey() {
     const v = keyInput.trim()
@@ -342,7 +348,23 @@ export default function ModelsView() {
       <div className="panel" style={{ marginTop: '1rem' }}>
         <div className="panel-head">
           <h2>Spend logs</h2>
-          <span className="muted small">{logsLoading ? 'Loading…' : `${logs.length} row(s)`}</span>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <button className="btn-small" onClick={() => setLogsPage((p) => Math.max(1, p - 1))} disabled={logsPage <= 1 || logsLoading}>
+              Prev
+            </button>
+            <span className="muted small">
+              page {logsPage}
+              {logsPages ? `/${logsPages}` : ''}
+              {logsLoading ? ' …' : ''}
+            </span>
+            <button
+              className="btn-small"
+              onClick={() => setLogsPage((p) => p + 1)}
+              disabled={logsLoading || (logsPages != null && logsPage >= logsPages) || (logsPages == null && logs.length < 20)}
+            >
+              Next
+            </button>
+          </div>
         </div>
         {logsError && <div className="error-banner">Logs: {logsError}</div>}
         {logsLoading && logs.length === 0 && <p className="muted small">Loading logs…</p>}
