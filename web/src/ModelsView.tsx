@@ -554,39 +554,39 @@ export default function ModelsView({
       {rekap && (
         <div className="panel" style={{ marginTop: '1rem' }}>
           <div className="panel-head">
-            <h2>Spend rekap</h2>
-            <span className="muted">{fmtInt(rekap.requests)} requests · rekap semua logs</span>
+            <h2>Usage summary</h2>
+            <span className="muted">{fmtInt(rekap.requests)} requests · all logs</span>
           </div>
           <div className="grid three">
             <div className="kpi">
-              <span className="kpi-label">Model paling sering</span>
+              <span className="kpi-label">Most-used model</span>
               <strong>{displayModel(rekap.topModel)}</strong>
-              <span className="kpi-sub">paling banyak request</span>
+              <span className="kpi-sub">most requests</span>
             </div>
             <div className="kpi">
-              <span className="kpi-label">Total token</span>
+              <span className="kpi-label">Total tokens</span>
               <strong>{fmtInt(rekap.totalTokens)}</strong>
-              <span className="kpi-sub">{fmtInt(rekap.requests)} request</span>
+              <span className="kpi-sub">{fmtInt(rekap.requests)} requests</span>
             </div>
             <div className="kpi">
               <span className="kpi-label">Total spend</span>
               <strong>{fmtCost(rekap.totalSpend)}</strong>
-              <span className="kpi-sub">rata {fmtCost(rekap.avgSpendPerRequest)}/request</span>
+              <span className="kpi-sub">avg {fmtCost(rekap.avgSpendPerRequest)}/request</span>
             </div>
             <div className="kpi">
-              <span className="kpi-label">Rata-rata token/request</span>
+              <span className="kpi-label">Avg tokens/request</span>
               <strong>{fmtInt(Math.round(rekap.avgTokensPerRequest))}</strong>
-              <span className="kpi-sub">rata rata pemakaian</span>
+              <span className="kpi-sub">average usage</span>
             </div>
             <div className="kpi">
-              <span className="kpi-label">Model terbanyak token</span>
+              <span className="kpi-label">Top model by tokens</span>
               <strong>{displayModel(rekap.topModelByTokens)}</strong>
-              <span className="kpi-sub">paling banyak token</span>
+              <span className="kpi-sub">most tokens</span>
             </div>
             <div className="kpi">
-              <span className="kpi-label">Jumlah model</span>
+              <span className="kpi-label">Model count</span>
               <strong>{fmtInt(rekap.byModel.length)}</strong>
-              <span className="kpi-sub">{fmtInt(rekap.requests)} request total</span>
+              <span className="kpi-sub">{fmtInt(rekap.requests)} total requests</span>
             </div>
           </div>
           <div className="table-wrap" style={{ marginTop: '0.75rem' }}>
