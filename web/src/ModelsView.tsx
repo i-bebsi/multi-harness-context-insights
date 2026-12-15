@@ -245,7 +245,7 @@ export default function ModelsView() {
 
   const checkModel = async (m: string) => {
     try {
-      const r = await fetch('api/aigateway/modelhealth?model_id=' + encodeURIComponent(m), {
+      const r = await fetch('api/aigateway/modelhealth?model=' + encodeURIComponent(m), {
         headers: { Authorization: 'Bearer ' + key },
       })
       let body: unknown = null

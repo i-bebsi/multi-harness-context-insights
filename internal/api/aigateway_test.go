@@ -378,7 +378,7 @@ func TestHandleAIGatewayModelHealth(t *testing.T) {
 	var gotPath, gotModelID, gotAuth string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotPath = r.URL.Path
-		gotModelID = r.URL.Query().Get("model_id")
+		gotModelID = r.URL.Query().Get("model")
 		gotAuth = r.Header.Get("Authorization")
 		w.Header().Set("Content-Type", "application/json")
 		w.Write([]byte(`{"status":"ok"}`))
@@ -388,7 +388,7 @@ func TestHandleAIGatewayModelHealth(t *testing.T) {
 	aigatewayBase = srv.URL
 	t.Cleanup(func() { aigatewayBase = old })
 	s := &Server{}
-	req := httptest.NewRequest(http.MethodGet, "/api/aigateway/modelhealth?model_id=test-123", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/aigateway/modelhealth?model=test-123", nil)
 	req.Header.Set("Authorization", "Bearer sk-test-key")
 	rec := httptest.NewRecorder()
 	s.handleAIGatewayModelHealth(rec, req)
@@ -399,7 +399,7 @@ func TestHandleAIGatewayModelHealth(t *testing.T) {
 		t.Errorf("path=%q want /health", gotPath)
 	}
 	if gotModelID != "test-123" {
-		t.Errorf("model_id=%q want test-123", gotModelID)
+		t.Errorf("model=%q want test-123", gotModelID)
 	}
 	if gotAuth != "Bearer sk-test-key" {
 		t.Errorf("auth=%q want Bearer sk-test-key", gotAuth)
