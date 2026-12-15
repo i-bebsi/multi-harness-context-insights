@@ -120,7 +120,8 @@ data mulai.
 ### Recent sessions
 Kartu 6 sesi terbaru (paling baru diperbarui). Setiap kartu menampilkan:
 badge harness, project, judul, pratinjau pesan terakhir, `turns · steps`,
-tokens, ongkos, jumlah tools & commands, dan nama model.
+tokens, ongkos, jumlah tools & commands, dan nama model. Judul terpotong di
+33 karakter + `…`; arahkan kursor ke judul untuk melihat teks penuh.
 
 ### Harness & Paths
 Panel yang menggabungkan: lokasi file sumber tiap harness (path database/log,
@@ -132,15 +133,69 @@ ada baris pemakaian.
 
 ## 7. Tab Models & Pricing
 
-### Tab Models
-- **API Key input**: form untuk memasukkan API key AIGateway
-  (`http://10.30.103.19:4000/v1`). Key disimpan di browser, dipakai untuk
-  mengambil data; tidak disimpan di server.
-- **Models**: daftar model yang BISA diakses key tersebut, dari endpoint
-  `/v1/models` AIGateway (format OpenAI-compatible). Ini model yang tersedia
-  **untuk key yang dipakai**, bukan semua model di proxy.
+### Susunan tab
+Header besar tab = "Models & Pricing" + tombol Refresh. Urutan tampil: baris 3
+card (**Models** | **Model Usage** | **Key info**, sejajar & tinggi sama) →
+**Spend logs** → hint token `p`/`c` → bagian **Pricing**, **Formula**,
+**Notes**. Tanpa API key, tab hanya menampilkan form input key. Bila AIGateway
+tidak terjangkau, satu banner generik muncul di atas tab ("Could not reach
+AIGateway — …"); detail teknis (HTTP/host) tidak ditampilkan di UI.
 
-### Tab Pricing (kontennya sekarang ada di bawah Models)
+### Card Models (cek kesehatan model)
+- Daftar model yang BISA diakses key tersebut, dari endpoint `/v1/models`
+  AIGateway (format OpenAI-compatible). Ini model yang tersedia **untuk key
+  yang dipakai**, bukan semua model di proxy.
+- **Check** per baris & **Check all**: menguji kesehatan model lewat relay
+  `/health?model_id=<id>`. Hasil per baris: ✓ sehat, ✗ gagal, — belum dicek.
+- Ikon ✓/✗ bisa diklik untuk membuka **modal detail** berisi JSON respons
+  health. Saat pemeriksaan berjalan tombol menjadi "Checking…" (nonaktif).
+- **Check all** menampilkan ringkasan `X/Y healthy` di samping tombol.
+- Nama model panjang ditampilkan dengan alias (mis.
+  `deepseek-ai/DeepSeek-V4-Flash-0731` → `nvidia-dgx`).
+
+### Card Key info
+| Baris | Definisi |
+| --- | --- |
+| **Alias key** | Nama/alias key di AIGateway. |
+| **Spend** | Total pemakaian kumulatif key (4 desimal). |
+| **Max budget** | Batas budget key. |
+| **Budget used** | spend/budget dalam % + bar berwarna: hijau <70%, kuning 70–90%, merah ≥90%. |
+| **Remaining** | budget − spend (dibulatkan minimal 0). |
+| **Budget reset** | Waktu reset budget dalam WIB (Asia/Jakarta) + "(in Xd Xh)" atau "(telah lewat)". |
+
+### Card Model Usage (rekap mini)
+Agregat dari **seluruh riwayat** spend logs (semua halaman ditarik — maks 200 —
+bukan hanya halaman aktif). Susunan 2 kolom × 4 baris; tiap tile = label + nilai
++ keterangan kecil:
+
+| Tile | Nilai | Keterangan |
+| --- | --- | --- |
+| **Most-used model** | Model dengan request terbanyak | most requests |
+| **Avg tokens/request** | Total token ÷ jumlah request | average usage |
+| **Top model by tokens** | Model dengan token terbanyak | most tokens |
+| **Total tokens** | Jumlah seluruh token | N requests |
+| **Top model by spend** | Model dengan spend terbesar | $X spend |
+| **Total spend** | Jumlah seluruh spend | avg $X/request |
+| **Prompt vs completion tokens** | prompt / completion | prompt / completion tokens |
+| **Model count** | Banyaknya model berbeda | N total requests |
+
+Footer card: `N requests · all logs · dd/mm/yyyy → dd/mm/yyyy` (rentang min–max
+waktu request, format tanggal dd/mm/yyyy). Saat data diambil, panel menampilkan
+"Loading…" dan tile berisi `—`.
+
+### Spend logs
+Log pemakaian per request, 10 baris/halaman (tombol Prev/Next, indikator
+`page N/M`). Kolom: No., Time, Model, Tokens, Spend, Duration, Call type,
+Request ID. Format Tokens: `total (p prompt / c completion)` — p = prompt
+tokens, c = completion tokens (hint di bawah tabel). Sumber: relay
+`/spend/logs/v2` dengan Bearer key — log yang tampil hanya milik key pemanggil.
+
+### Hak akses pricing (Download/Upload CSV)
+Tombol Download/Upload CSV pada bagian Pricing hanya muncul untuk key alias
+yang berhak mengelola pricing. Validasi dilakukan **server-side** (perbandingan
+hash alias), bukan dari browser — key lain tidak melihat tombolnya.
+
+### Bagian Pricing (di bawah card)
 Kolom tabel harga:
 
 | Kolom | Definisi |
@@ -185,7 +240,7 @@ Kolom tabel harga:
 | **localStorage** `aci-aigateway-key` | Tempat key tersimpan di browser; dikirim ke Go sebagai `Authorization: Bearer`, tidak pernah dipersist server. |
 | **SSE / Live vs Polling** | `Live` = server push update real-time via `/api/events`; `Polling` = koneksi putus/SSE tak ada, butuh tombol Refresh manual. |
 | **Export PDF** | Merender seluruh Overview (KPI, chart, heatmap, donut, panel, recent sessions, Harness & Paths) menjadi **satu** halaman A4-landscape; nama file memuat range + timestamp. |
-| **Theme (Light/Dark)** | Tampilan terang/gelap; pilihan disimpan di browser, kunjungan pertama mengikuti setelan OS. |
+| **Theme (Light/Dark)** | Tampilan terang/gelap; tombol ikon bulan/matahari di bar atas (icon-only). Pilihan disimpan di browser, kunjungan pertama mengikuti setelan OS. |
 
 ---
 
@@ -212,6 +267,19 @@ otomatis pakai fallback. (Referensi kode/internal.)
 **"Apakah app mengubah data harness saya?"**
 Tidak. Sumber harness dibuka `mode=ro` + `query_only` dan tidak pernah ditulis.
 Perubahan skema/data hanya boleh via barang-barang sendiri pengguna.
+
+**"Kenapa tombol Download/Upload CSV tidak muncul di bagian Pricing?"**
+Hanya alias key "pricing manager" yang berhak; validasi dilakukan server-side
+(hash alias), bukan dari browser. Key lain tidak melihat tombolnya. (Lihat §7.)
+
+**"Kenapa card Model Usage masih `—` atau bertuliskan Loading…?"**
+Card menarik seluruh halaman spend logs untuk agregasi — bila riwayat panjang,
+proses ini bisa beberapa detik. Bila AIGateway tidak terjangkau, tile tetap
+`—`. (Lihat §7.)
+
+**"Kenapa judul session di Recent sessions terpotong?"**
+Judul dipotong 33 karakter + `…` agar kartu rapi; arahkan kursor ke judul
+untuk melihat teks penuh. (Lihat §6.)
 
 ---
 

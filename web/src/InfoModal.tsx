@@ -58,6 +58,15 @@ const panelRows: DefRow[] = [
   { t: 'Command Executions', d: 'Peringkat perintah/program shell yang dijalankan (git, npm, python3, …).' },
 ]
 
+const modelsTabRows: DefRow[] = [
+  { t: 'Models', d: 'Daftar model yang bisa dijangkau key (AIGateway /v1/models, OpenAI-compatible). Check per baris & Check all menguji kesehatan: ✓ sehat, ✗ gagal, — belum dicek; klik ikon untuk modal detail JSON. Check all = ringkasan "X/Y healthy"; saat memeriksa tombol jadi "Checking…".' },
+  { t: 'Model Usage', d: 'Rekap mini SELURUH riwayat spend logs (2 kolom × 4 baris): Most-used model, Avg tokens/request, Top model by tokens, Total tokens, Top model by spend, Total spend, Prompt vs completion tokens, Model count — tiap tile ada keterangan kecil. Footer: "N requests · all logs · dd/mm/yyyy → dd/mm/yyyy". Saat data diambil tampil "Loading…" dan tile "—".' },
+  { t: 'Key info', d: 'Alias key, Spend (kumulatif, 4 desimal), Max budget, Budget used % + bar warna (hijau <70%, kuning 70–90%, merah ≥90%), Remaining, dan Budget reset dalam WIB + "(in Xd Xh)" / "(telah lewat)".' },
+  { t: 'Spend logs', d: 'Log per request, 10 baris/halaman (Prev/Next): No., Time, Model, Tokens, Spend, Duration, Call type, Request ID. Tokens = "total (p prompt / c completion)". Log hanya milik key pemanggil.' },
+  { t: 'Banner error', d: 'Bila AIGateway tidak terjangkau, satu banner generik muncul di atas tab; detail teknis (HTTP/host) tidak ditampilkan di UI.' },
+  { t: 'Download/Upload CSV', d: 'Tombol di bagian Pricing hanya muncul untuk key alias "pricing manager" — divalidasi server-side (hash alias), bukan dari browser.' },
+]
+
 const pricingRows: DefRow[] = [
   { t: 'No.', d: 'Nomor urut baris.' },
   { t: 'Model', d: 'Nama model; bertanda "default fallback" bila memakai harga default.' },
@@ -74,7 +83,7 @@ const otherRows: DefRow[] = [
   { t: 'AIGateway', d: 'Proxy LLM di http://10.30.103.19:4000; sumber Actual Cost + daftar Models.' },
   { t: 'Live vs Polling', d: 'Live = update real-time via SSE; Polling = butuh Refresh manual.' },
   { t: 'Export PDF', d: 'Merender Overview menjadi satu halaman A4-landscape; nama file memuat range.' },
-  { t: 'Theme', d: 'Tampilan terang/gelap; pilihan disimpan di browser.' },
+  { t: 'Theme', d: 'Tampilan terang/gelap; tombol ikon bulan/matahari di bar atas (icon-only). Pilihan disimpan di browser.' },
 ]
 
 const faqRows: DefRow[] = [
@@ -82,6 +91,9 @@ const faqRows: DefRow[] = [
   { t: 'Est. Cost beda dengan Actual Cost?', d: 'Est. = hitung lokal pakai tabel harga sendiri; Actual = dari AIGateway tempat key dipakai.' },
   { t: 'Model bertanda "default fallback"?', d: 'Model belum punya harga sendiri, jadi memakai harga default.' },
   { t: 'Apakah data harness ikut diubah?', d: 'Tidak. Sumber harness dibuka read-only dan tidak pernah ditulis.' },
+  { t: 'Kenapa tombol Download/Upload CSV tidak muncul di Pricing?', d: 'Hanya key alias "pricing manager" yang berhak; validasi server-side (hash alias). Key lain tidak melihat tombolnya.' },
+  { t: 'Kenapa Model Usage masih "—" / Loading…?', d: 'Card menarik seluruh halaman spend logs untuk agregasi — bisa beberapa detik; bila AIGateway tak terjangkau tile tetap "—".' },
+  { t: 'Kenapa judul session terpotong?', d: 'Judul Recent sessions dipotong 33 karakter + …; arahkan kursor ke judul untuk teks penuh.' },
 ]
 
 export default function InfoModal({ onClose }: { onClose: () => void }) {
@@ -169,7 +181,8 @@ export default function InfoModal({ onClose }: { onClose: () => void }) {
             <h4>Panel ranking &amp; section</h4>
             <DefTable rows={panelRows} />
             <p className="info-desc">
-              <strong>Recent sessions</strong> = kartu 6 sesi terbaru (badge harness, judul, preview,
+              <strong>Recent sessions</strong> = kartu 6 sesi terbaru (badge harness, judul — dipotong
+              33 karakter + …, hover untuk judul penuh — preview,
               turns/steps, token, ongkos, tool/command, model).{' '}
               <strong>Harness &amp; Paths</strong> = lokasi file sumber tiap harness (read-only) + pemakaiannya
               dalam rentang; harness yang tidak tersedia tampil "not found" tanpa menggagalkan dashboard.
@@ -177,7 +190,18 @@ export default function InfoModal({ onClose }: { onClose: () => void }) {
           </section>
 
           <section className="info-section">
-            <h4>Tab Models &amp; Pricing</h4>
+            <h4>Tab Models — card &amp; health check</h4>
+            <p className="info-desc">
+              Setelah API key disimpan, tab Models menampilkan baris 3 card
+              (<strong>Models</strong> | <strong>Model Usage</strong> | <strong>Key info</strong>) diikuti{' '}
+              <strong>Spend logs</strong> dan bagian <strong>Pricing</strong>. Bila AIGateway tidak
+              terjangkau, satu banner generik muncul di atas tab — detail teknis tidak ditampilkan di UI.
+            </p>
+            <DefTable rows={modelsTabRows} />
+          </section>
+
+          <section className="info-section">
+            <h4>Tab Models &amp; Pricing — tabel harga</h4>
             <DefTable rows={pricingRows} />
             <p className="info-desc">
               Harga bawaan dari <code>docs/pricing - pricing.csv</code>; <code>pricing.json</code> menimpanya.
