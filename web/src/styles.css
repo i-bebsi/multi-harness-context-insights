@@ -1025,13 +1025,12 @@ tr:last-child td {
 
 .health-row { display: inline-flex; align-items: center; gap: 6px; }
 .models-row { display: flex; flex-direction: row; gap: 1rem; align-items: stretch; }
-.models-row > .panel:first-child { flex: 1 1 auto; min-width: 0; }
-.models-row > .panel:nth-child(2) { flex: 0 0 300px; min-width: 0; }
+.models-row > .panel:first-child { flex: 0 0 360px; min-width: 0; }
+.models-row > .panel:nth-child(2) { flex: 1 1 auto; min-width: 0; }
 .models-row > .panel:last-child { flex: 0 0 400px; }
-@media (max-width: 900px) {
+@media (max-width: 1100px) {
   .models-row { flex-direction: column; }
-  .models-row > .panel:nth-child(2),
-  .models-row > .panel:last-child { flex: 0 0 auto; width: 100%; }
+  .models-row > .panel { flex: 0 0 auto; width: 100%; }
 }
 /* Model Usage mini card: 2-col x 3-row tiles */
 .mu-grid {
@@ -1049,7 +1048,6 @@ tr:last-child td {
   gap: 0.2rem;
   min-width: 0;
 }
-.mu-tile.wide { grid-column: 1 / -1; }
 .mu-label {
   font-size: 0.62rem;
   color: var(--muted);

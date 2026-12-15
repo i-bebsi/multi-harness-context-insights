@@ -40,8 +40,6 @@ const MODEL_ALIASES: Record<string, string> = {
   'deepseek-ai/DeepSeek-V4-Flash-0731': 'nvidia-dgx',
 }
 const displayModel = (m: string) => MODEL_ALIASES[m] ?? m
-const fmtDate = (ms: number) =>
-  new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 const fmtDateDMY = (ms: number) => {
   const d = new Date(ms)
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`
@@ -187,6 +185,7 @@ export default function ModelsView({
   const [modelChecking, setModelChecking] = useState<Record<string, boolean>>({})
   const [detailModel, setDetailModel] = useState<string | null>(null)
   const [rekap, setRekap] = useState<Rekap | null>(null)
+  const [rekapLoading, setRekapLoading] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -312,10 +311,12 @@ export default function ModelsView({
     const stored = localStorage.getItem('aci-aigateway-key') ?? ''
     if (!stored) {
       setRekap(null)
+      setRekapLoading(false)
       return
     }
     const controller = new AbortController()
     const headers = { Authorization: 'Bearer ' + stored }
+    setRekapLoading(true)
     ;(async () => {
       try {
         const collect = (d: unknown): LogsRow[] => {
@@ -342,8 +343,10 @@ export default function ModelsView({
           for (const a of rest) all.push(...a)
         }
         setRekap(aggregateLogs(all))
+        setRekapLoading(false)
       } catch (e: any) {
         if (e?.name !== 'AbortError') setRekap(null)
+        setRekapLoading(false)
       }
     })()
     return () => controller.abort()
@@ -547,6 +550,7 @@ export default function ModelsView({
       <div className="panel" style={{ marginTop: '0' }}>
           <div className="panel-head">
             <h2>Model Usage</h2>
+            {rekapLoading && <span className="muted small">Loading…</span>}
           </div>
         <div className="mu-grid">
           <div className="mu-tile">
@@ -579,14 +583,14 @@ export default function ModelsView({
             <span className="mu-value">{rekap ? fmtCost(rekap.totalSpend) : '—'}</span>
             {rekap && <span className="mu-sub">avg {fmtCost(rekap.avgSpendPerRequest)}/request</span>}
           </div>
-          <div className="mu-tile wide">
+          <div className="mu-tile">
             <span className="mu-label">Prompt vs completion tokens</span>
             <span className="mu-value">
               {rekap ? `${fmtInt(rekap.totalPromptTok)} / ${fmtInt(rekap.totalCompletionTok)}` : '—'}
             </span>
             {rekap && <span className="mu-sub">prompt / completion tokens</span>}
           </div>
-          <div className="mu-tile wide">
+          <div className="mu-tile">
             <span className="mu-label">Model count</span>
             <span className="mu-value">{rekap ? fmtInt(rekap.byModel.length) : '—'}</span>
             {rekap && <span className="mu-sub">{fmtInt(rekap.requests)} total requests</span>}
@@ -639,90 +643,6 @@ export default function ModelsView({
         </div>
           </div>
       </div>
-
-      {rekap && (
-        <div className="panel" style={{ marginTop: '1rem' }}>
-          <div className="panel-head">
-            <h2>Usage summary</h2>
-            <span className="muted">
-              {fmtInt(rekap.requests)} requests · all logs
-              {rekap.rangeStart != null && rekap.rangeEnd != null
-                ? ` · ${fmtDate(rekap.rangeStart)} → ${fmtDate(rekap.rangeEnd)}`
-                : ''}
-            </span>
-          </div>
-          <div className="grid three">
-            <div className="kpi">
-              <span className="kpi-label">Most-used model</span>
-              <strong>{displayModel(rekap.topModel)}</strong>
-              <span className="kpi-sub">most requests</span>
-            </div>
-            <div className="kpi">
-              <span className="kpi-label">Total tokens</span>
-              <strong>{fmtInt(rekap.totalTokens)}</strong>
-              <span className="kpi-sub">{fmtInt(rekap.requests)} requests</span>
-            </div>
-            <div className="kpi">
-              <span className="kpi-label">Prompt vs completion tokens</span>
-              <strong>
-                {fmtInt(rekap.totalPromptTok)} / {fmtInt(rekap.totalCompletionTok)}
-              </strong>
-              <span className="kpi-sub">prompt / completion tokens</span>
-            </div>
-            <div className="kpi">
-              <span className="kpi-label">Total spend</span>
-              <strong>{fmtCost(rekap.totalSpend)}</strong>
-              <span className="kpi-sub">avg {fmtCost(rekap.avgSpendPerRequest)}/request</span>
-            </div>
-            <div className="kpi">
-              <span className="kpi-label">Avg tokens/request</span>
-              <strong>{fmtInt(Math.round(rekap.avgTokensPerRequest))}</strong>
-              <span className="kpi-sub">average usage</span>
-            </div>
-            <div className="kpi">
-              <span className="kpi-label">Top model by tokens</span>
-              <strong>{displayModel(rekap.topModelByTokens)}</strong>
-              <span className="kpi-sub">most tokens</span>
-            </div>
-            <div className="kpi">
-              <span className="kpi-label">Top model by spend</span>
-              <strong>{displayModel(rekap.topModelBySpend)}</strong>
-              <span className="kpi-sub">{fmtCost2(rekap.topModelBySpendSpend)} spend</span>
-            </div>
-            <div className="kpi">
-              <span className="kpi-label">Model count</span>
-              <strong>{fmtInt(rekap.byModel.length)}</strong>
-              <span className="kpi-sub">{fmtInt(rekap.requests)} total requests</span>
-            </div>
-          </div>
-          <div className="table-wrap" style={{ marginTop: '0.75rem' }}>
-            <table className="pricing-table">
-              <thead>
-                <tr>
-                  <th>Model</th>
-                  <th className="num">Requests</th>
-                  <th className="num">Prompt tok</th>
-                  <th className="num">Completion tok</th>
-                  <th className="num">Total token</th>
-                  <th className="num">Spend</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rekap.byModel.map((m) => (
-                  <tr key={m.model}>
-                    <td><code>{displayModel(m.model)}</code></td>
-                    <td className="num">{fmtInt(m.requests)}</td>
-                    <td className="num">{fmtInt(m.promptTok)}</td>
-                    <td className="num">{fmtInt(m.completionTok)}</td>
-                    <td className="num">{fmtInt(m.totalTok)}</td>
-                    <td className="num">{fmtCost2(m.spend)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
 
       <div className="panel" style={{ marginTop: '1rem' }}>
         <div className="panel-head">
