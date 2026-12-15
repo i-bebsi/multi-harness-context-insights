@@ -353,7 +353,7 @@ export default function ModelsView() {
       <div className="models-row">
         <div className="panel" style={{ marginTop: '0' }}>
         <div className="panel-head">
-          <h3>Models</h3>
+          <h2>Models</h2>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <span className="muted">{modelsLoading ? 'Loading…' : `${models?.length ?? 0} models`}</span>
             <button className="btn-small" onClick={() => void checkAllModels()} disabled={checkingAll || !(models?.length)}>
@@ -408,7 +408,7 @@ export default function ModelsView() {
       </div>
       <div className="panel" style={{ marginTop: '0' }}>
           <div className="panel-head">
-            <h3>Key info</h3>
+            <h2>Key info</h2>
           </div>
         <div className="keycard-row">
           <span className="k-label">Alias key</span>
