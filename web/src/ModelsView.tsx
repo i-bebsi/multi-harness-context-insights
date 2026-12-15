@@ -326,11 +326,7 @@ export default function ModelsView({
 
       {(infoError || healthError || proxyOk === false || modelsError || logsError) && (
         <div className="error-banner">
-          {infoError && <div>Key info: {infoError}</div>}
-          {healthError && <div>Key health: {healthError}</div>}
-          {proxyOk === false && <div>Proxy readiness: {proxyError}</div>}
-          {modelsError && <div>Models: {modelsError}</div>}
-          {logsError && <div>Logs: {logsError}</div>}
+          Could not reach AIGateway — some Models data (key info, health, models, logs) is temporarily unavailable.
         </div>
       )}
 
