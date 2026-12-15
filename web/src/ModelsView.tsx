@@ -306,16 +306,9 @@ export default function ModelsView() {
     <section className="panel">
       <div className="panel-head">
         <h2>Models</h2>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <span className="muted">{modelsLoading ? 'Loading…' : `${models?.length ?? 0} models`}</span>
-          <button className="btn-small" onClick={() => void checkAllModels()} disabled={checkingAll || !(models?.length)}>
-            {checkingAll ? 'Checking…' : 'Check all'}
-          </button>
-          {healthSummary && <span className="muted small">{healthSummary}</span>}
-          <button className="btn-small" onClick={() => setKeyVer((n) => n + 1)}>
-            Refresh
-          </button>
-        </div>
+        <button className="btn-small" onClick={() => setKeyVer((n) => n + 1)}>
+          Refresh
+        </button>
       </div>
 
       
@@ -352,7 +345,17 @@ export default function ModelsView() {
         </div>
       )}
 
-      <div className="models-layout">
+      <div className="panel" style={{ marginTop: '0.75rem' }}>
+        <div className="panel-head">
+          <h3>Models</h3>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <span className="muted">{modelsLoading ? 'Loading…' : `${models?.length ?? 0} models`}</span>
+            <button className="btn-small" onClick={() => void checkAllModels()} disabled={checkingAll || !(models?.length)}>
+              {checkingAll ? 'Checking…' : 'Check all'}
+            </button>
+            {healthSummary && <span className="muted small">{healthSummary}</span>}
+          </div>
+        </div>
         <div className="table-wrap models-card">
           <table className="pricing-table">
             <thead>
@@ -375,13 +378,13 @@ export default function ModelsView() {
                       <button className="btn-small" onClick={() => void checkModel(m)} disabled={checkingAll}>
                         Check
                       </button>
-                      {hr && (hr.ok ? ' ✓' : ' ✗')}
-                      {hr && (
-                        <details className="health-detail">
-                          <summary>response</summary>
-                          <pre>{hr.error ?? JSON.stringify(hr.body, null, 2)}</pre>
-                        </details>
-                      )}
+                      <details className="health-detail">
+                        <summary>{hr ? (hr.ok ? '✓' : '✗') : '—'}</summary>
+                        <div className="health-detail-body">
+                          <div>model: <code>{displayModel(m)}</code> <span className="muted small">({m})</span></div>
+                          {hr ? (hr.error ? <div className="error">{hr.error}</div> : <pre>{JSON.stringify(hr.body, null, 2)}</pre>) : <div className="muted small">Belum dicek</div>}
+                        </div>
+                      </details>
                     </td>
                   </tr>
                 )
@@ -389,40 +392,42 @@ export default function ModelsView() {
             </tbody>
           </table>
         </div>
-        <div className="keycard">
+      </div>
+      <div className="panel" style={{ marginTop: '1rem' }}>
+        <div className="panel-head">
           <h3>Key info</h3>
-          <div className="keycard-row">
-            <span className="k-label">Alias key</span>
-            <span className="k-value mono">{info?.key_alias || info?.key_name || '—'}</span>
-          </div>
-          <div className="keycard-row">
-            <span className="k-label">Spend</span>
-            <span className="k-value">{info ? fmtCost(info.spend) : '—'}</span>
-          </div>
-          <div className="keycard-row">
-            <span className="k-label">Max budget</span>
-            <span className="k-value">{info ? fmtCost(info.max_budget) : '—'}</span>
-          </div>
-          <div className="keycard-row">
-            <span className="k-label">Budget used</span>
-            <span className="k-value">{info && info.max_budget > 0 ? fmtPct(pct) : '—'}</span>
-          </div>
-          <div className={`keycard-bar ${budgetLevel}`}>
-            <div style={{ width: `${Math.min(100, pct * 100)}%` }} />
-          </div>
-          <div className="keycard-row">
-            <span className="k-label">Remaining</span>
-            <span className="k-value">
-              {info ? fmtCost(Math.max(0, info.max_budget - info.spend)) : '—'}
-            </span>
-          </div>
-          <div className="keycard-row last">
-            <span className="k-label">Budget reset</span>
-            <span className="k-value">
-              {resetFmt}
-              {resetRel}
-            </span>
-          </div>
+        </div>
+        <div className="keycard-row">
+          <span className="k-label">Alias key</span>
+          <span className="k-value mono">{info?.key_alias || info?.key_name || '—'}</span>
+        </div>
+        <div className="keycard-row">
+          <span className="k-label">Spend</span>
+          <span className="k-value">{info ? fmtCost(info.spend) : '—'}</span>
+        </div>
+        <div className="keycard-row">
+          <span className="k-label">Max budget</span>
+          <span className="k-value">{info ? fmtCost(info.max_budget) : '—'}</span>
+        </div>
+        <div className="keycard-row">
+          <span className="k-label">Budget used</span>
+          <span className="k-value">{info && info.max_budget > 0 ? fmtPct(pct) : '—'}</span>
+        </div>
+        <div className={`keycard-bar ${budgetLevel}`}>
+          <div style={{ width: `${Math.min(100, pct * 100)}%` }} />
+        </div>
+        <div className="keycard-row">
+          <span className="k-label">Remaining</span>
+          <span className="k-value">
+            {info ? fmtCost(Math.max(0, info.max_budget - info.spend)) : '—'}
+          </span>
+        </div>
+        <div className="keycard-row last">
+          <span className="k-label">Budget reset</span>
+          <span className="k-value">
+            {resetFmt}
+            {resetRel}
+          </span>
         </div>
       </div>
 

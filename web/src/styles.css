@@ -1001,8 +1001,21 @@ tr:last-child td {
 
 .health-detail summary {
   cursor: pointer;
-  font-size: 0.7rem;
-  color: var(--muted);
+  font-size: 1.1rem;
+  min-width: 1.6rem;
+  text-align: center;
+  display: inline-block;
+}
+.health-detail-body {
+  margin: 6px 0 2px;
+  padding: 8px;
+  background: var(--panel-2);
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  font-size: 0.78rem;
+}
+.health-detail-body > div {
+  margin-bottom: 4px;
 }
 .health-detail pre {
   margin: 4px 0 0;
