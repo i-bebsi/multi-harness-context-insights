@@ -998,3 +998,17 @@ tr:last-child td {
     width: 100%;
   }
 }
+
+.health-detail summary {
+  cursor: pointer;
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+.health-detail pre {
+  margin: 4px 0 0;
+  max-height: 240px;
+  overflow: auto;
+  font-size: 0.72rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

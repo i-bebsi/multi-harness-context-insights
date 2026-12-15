@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { fmtCost2, fmtDuration, fmtInt, fmtPct, fmtPrice } from './format'
+import { fmtCost, fmtCost2, fmtDuration, fmtInt, fmtPct, fmtPrice } from './format'
 
 type ModelsResponse = {
   configured: boolean
@@ -85,6 +85,9 @@ export default function ModelsView() {
   const [logsPages, setLogsPages] = useState<number | null>(null)
   const [logsLoading, setLogsLoading] = useState(false)
   const [logsError, setLogsError] = useState('')
+  const [modelHealth, setModelHealth] = useState<Record<string, { ok: boolean; status?: number; body?: unknown; error?: string }>>({})
+  const [checkingAll, setCheckingAll] = useState(false)
+  const [healthSummary, setHealthSummary] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -240,6 +243,36 @@ export default function ModelsView() {
           return ` (in ${d > 0 ? `${d}d ` : ''}${h}h)`
         })()
 
+  const checkModel = async (m: string) => {
+    try {
+      const r = await fetch('api/aigateway/modelhealth?model_id=' + encodeURIComponent(m), {
+        headers: { Authorization: 'Bearer ' + key },
+      })
+      let body: unknown = null
+      try {
+        body = await r.json()
+      } catch {
+        body = await r.text().catch(() => '')
+      }
+      const res = { ok: r.ok, status: r.status, body, error: r.ok ? undefined : `HTTP ${r.status}` }
+      setModelHealth((prev) => ({ ...prev, [m]: res }))
+      return res
+    } catch (e: any) {
+      const res = { ok: false, error: e?.message ?? String(e) }
+      setModelHealth((prev) => ({ ...prev, [m]: res }))
+      return res
+    }
+  }
+
+  const checkAllModels = async () => {
+    setCheckingAll(true)
+    setHealthSummary('')
+    const results = await Promise.all((models ?? []).map(checkModel))
+    const okCount = results.filter((x) => x.ok).length
+    setHealthSummary(`${okCount}/${results.length} healthy`)
+    setCheckingAll(false)
+  }
+
   if (!key) {
     return (
       <section className="panel">
@@ -275,6 +308,10 @@ export default function ModelsView() {
         <h2>Models</h2>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <span className="muted">{modelsLoading ? 'Loading…' : `${models?.length ?? 0} models`}</span>
+          <button className="btn-small" onClick={() => void checkAllModels()} disabled={checkingAll || !(models?.length)}>
+            {checkingAll ? 'Checking…' : 'Check all'}
+          </button>
+          {healthSummary && <span className="muted small">{healthSummary}</span>}
           <button className="btn-small" onClick={() => setKeyVer((n) => n + 1)}>
             Refresh
           </button>
@@ -322,17 +359,33 @@ export default function ModelsView() {
               <tr>
                 <th className="idx">No.</th>
                 <th>Model</th>
+                <th>Health</th>
               </tr>
             </thead>
             <tbody>
-              {(models ?? []).map((m, i) => (
-                <tr key={m}>
-                  <td className="idx">{i + 1}</td>
-                  <td>
-                    <code>{displayModel(m)}</code>
-                  </td>
-                </tr>
-              ))}
+              {(models ?? []).map((m, i) => {
+                const hr = modelHealth[m]
+                return (
+                  <tr key={m}>
+                    <td className="idx">{i + 1}</td>
+                    <td>
+                      <code>{displayModel(m)}</code>
+                    </td>
+                    <td>
+                      <button className="btn-small" onClick={() => void checkModel(m)} disabled={checkingAll}>
+                        Check
+                      </button>
+                      {hr && (hr.ok ? ' ✓' : ' ✗')}
+                      {hr && (
+                        <details className="health-detail">
+                          <summary>response</summary>
+                          <pre>{hr.error ?? JSON.stringify(hr.body, null, 2)}</pre>
+                        </details>
+                      )}
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
@@ -344,11 +397,11 @@ export default function ModelsView() {
           </div>
           <div className="keycard-row">
             <span className="k-label">Spend</span>
-            <span className="k-value">{info ? fmtCost2(info.spend) : '—'}</span>
+            <span className="k-value">{info ? fmtCost(info.spend) : '—'}</span>
           </div>
           <div className="keycard-row">
             <span className="k-label">Max budget</span>
-            <span className="k-value">{info ? fmtCost2(info.max_budget) : '—'}</span>
+            <span className="k-value">{info ? fmtCost(info.max_budget) : '—'}</span>
           </div>
           <div className="keycard-row">
             <span className="k-label">Budget used</span>
@@ -360,7 +413,7 @@ export default function ModelsView() {
           <div className="keycard-row">
             <span className="k-label">Remaining</span>
             <span className="k-value">
-              {info ? fmtCost2(Math.max(0, info.max_budget - info.spend)) : '—'}
+              {info ? fmtCost(Math.max(0, info.max_budget - info.spend)) : '—'}
             </span>
           </div>
           <div className="keycard-row last">

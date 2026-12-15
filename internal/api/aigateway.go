@@ -431,3 +431,20 @@ func (s *Server) handleAIGatewayProxyHealth(w http.ResponseWriter, r *http.Reque
 	body, status, err := aigatewayGet(r.Context(), "", "/health/readiness", r.URL.Query())
 	writeRelayError(w, status, body, err)
 }
+
+// handleAIGatewayModelHealth relays GET /health?model_id=<id> (per-model health)
+// to the gateway with the caller's key.
+func (s *Server) handleAIGatewayModelHealth(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", http.MethodGet)
+		writeErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	key := bearerKey(r)
+	if key == "" {
+		writeJSON(w, http.StatusOK, map[string]any{"configured": false})
+		return
+	}
+	body, status, err := aigatewayRequest(r.Context(), http.MethodGet, key, "/health", r.URL.Query())
+	writeRelayError(w, status, body, err)
+}
