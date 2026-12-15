@@ -530,7 +530,6 @@ export default function App() {
             ['today', 'Today'],
             ['7d', '7 days'],
             ['30d', '30 days'],
-            ['all', 'All'],
             ['custom', 'Custom'],
           ].map(([value, label]) => (
             <button

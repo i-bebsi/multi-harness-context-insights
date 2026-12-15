@@ -200,6 +200,27 @@ select {
   border: 1px solid var(--border);
   border-radius: 14px;
   padding: 0.8rem;
+  font-size: 0.78rem;
+}
+
+/* uniform font-size + size/shape for every control in the filter strip */
+.filters .chip,
+.filters .btn-small,
+.filters select,
+.filters input {
+  font-size: 0.78rem;
+  padding: 0.3rem 0.55rem;
+  border-radius: 6px;
+}
+.filters .chip,
+.filters .btn-small {
+  border: 1px solid var(--border);
+  background: var(--input);
+  color: var(--text);
+  margin-left: 0;
+}
+.filters .field {
+  font-size: 0.78rem;
 }
 
 .filter-actions {
