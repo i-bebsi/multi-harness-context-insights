@@ -237,6 +237,31 @@ export default function ModelsView() {
       : 'via /key/health (POST)') +
     ` · ${proxyText}${proxyOk === false ? ` (${proxyError})` : ''}`
 
+  const resetMs = info?.budget_reset_at ? tsMs(info.budget_reset_at) : null
+  const resetFmt =
+    resetMs != null
+      ? new Intl.DateTimeFormat('en-GB', {
+          timeZone: 'Asia/Jakarta',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: false,
+        }).format(new Date(resetMs)) + ' WIB'
+      : '—'
+  const resetRel =
+    resetMs == null
+      ? ''
+      : (() => {
+          const diff = Math.round((resetMs - Date.now()) / 1000)
+          if (diff <= 0) return ' (telah lewat)'
+          const d = Math.floor(diff / 86400)
+          const h = Math.floor((diff % 86400) / 3600)
+          return ` (in ${d > 0 ? `${d}d ` : ''}${h}h)`
+        })()
+
   if (!key) {
     return (
       <section className="panel">
@@ -336,25 +361,62 @@ export default function ModelsView() {
         </div>
       )}
 
-      <div className="table-wrap">
-        <table className="pricing-table">
-          <thead>
-            <tr>
-              <th className="idx">No.</th>
-              <th>Model</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(models ?? []).map((m, i) => (
-              <tr key={m}>
-                <td className="idx">{i + 1}</td>
-                <td>
-                  <code>{displayModel(m)}</code>
-                </td>
+      <div className="models-layout">
+        <div className="table-wrap models-card">
+          <table className="pricing-table">
+            <thead>
+              <tr>
+                <th className="idx">No.</th>
+                <th>Model</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {(models ?? []).map((m, i) => (
+                <tr key={m}>
+                  <td className="idx">{i + 1}</td>
+                  <td>
+                    <code>{displayModel(m)}</code>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="keycard">
+          <h3>Key info</h3>
+          <div className="keycard-row">
+            <span className="k-label">Alias key</span>
+            <span className="k-value mono">{info?.key_alias || info?.key_name || '—'}</span>
+          </div>
+          <div className="keycard-row">
+            <span className="k-label">Spend</span>
+            <span className="k-value">{info ? fmtCost2(info.spend) : '—'}</span>
+          </div>
+          <div className="keycard-row">
+            <span className="k-label">Max budget</span>
+            <span className="k-value">{info ? fmtCost2(info.max_budget) : '—'}</span>
+          </div>
+          <div className="keycard-row">
+            <span className="k-label">Budget used</span>
+            <span className="k-value">{info && info.max_budget > 0 ? fmtPct(pct) : '—'}</span>
+          </div>
+          <div className={`keycard-bar ${budgetLevel}`}>
+            <div style={{ width: `${Math.min(100, pct * 100)}%` }} />
+          </div>
+          <div className="keycard-row">
+            <span className="k-label">Remaining</span>
+            <span className="k-value">
+              {info ? fmtCost2(Math.max(0, info.max_budget - info.spend)) : '—'}
+            </span>
+          </div>
+          <div className="keycard-row last">
+            <span className="k-label">Budget reset</span>
+            <span className="k-value">
+              {resetFmt}
+              {resetRel}
+            </span>
+          </div>
+        </div>
       </div>
 
       <div className="panel" style={{ marginTop: '1rem' }}>
