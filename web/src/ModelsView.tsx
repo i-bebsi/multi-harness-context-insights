@@ -569,6 +569,12 @@ export default function ModelsView({
             <span className="mu-label">Total spend</span>
             <span className="mu-value">{rekap ? fmtCost(rekap.totalSpend) : '—'}</span>
           </div>
+          <div className="mu-tile wide">
+            <span className="mu-label">Prompt vs completion tokens</span>
+            <span className="mu-value">
+              {rekap ? `${fmtInt(rekap.totalPromptTok)} / ${fmtInt(rekap.totalCompletionTok)}` : '—'}
+            </span>
+          </div>
         </div>
       </div>
       <div className="panel" style={{ marginTop: '0' }}>
