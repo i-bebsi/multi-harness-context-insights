@@ -37,6 +37,24 @@ const fmtCost2 = (n: number) => `$${(n || 0).toFixed(2)}`
 const fmtDur = (ms?: number) => (ms == null ? '—' : `${Math.max(0, ms)} ms`)
 const fmtTime = (iso?: string) => (iso ? new Date(iso).toLocaleString() : '—')
 
+async function httpError(r: Response, prefix: string): Promise<Error> {
+  let detail = ''
+  try {
+    const j = (await r.json()) as any
+    const e = j && j.error
+    if (typeof e === 'string') detail = e
+    else if (e && typeof e === 'object') detail = e.message || e.detail || JSON.stringify(e)
+    else if (j && typeof j === 'object') detail = JSON.stringify(j)
+  } catch { /* body not json */ }
+  let msg: string
+  if (r.status === 404)
+    msg = 'gateway /v1/traces not available (404) — ensure latest build and that LiteLLM exposes /v1/traces (tracing enabled); or use Spend logs with "Store Prompts in Spend Logs"'
+  else if (r.status === 401 || r.status === 403)
+    msg = `HTTP ${r.status} — key not allowed /v1/traces (add to allowed_routes / need proxy_admin)`
+  else msg = `HTTP ${r.status}${detail ? ': ' + String(detail).slice(0, 300) : ''}`
+  return new Error(prefix + ': ' + msg)
+}
+
 export default function TracesView() {
   const [key] = useState(() => localStorage.getItem('aci-aigateway-key') ?? '')
   const [range, setRange] = useState<'24h' | '7d' | '30d' | 'all'>('24h')
@@ -66,7 +84,7 @@ export default function TracesView() {
       const r = await fetch('api/aigateway/traces?start_ms=' + start + '&end_ms=' + end, {
         headers: { Authorization: 'Bearer ' + key },
       })
-      if (!r.ok) throw new Error(`traces: HTTP ${r.status}`)
+      if (!r.ok) throw await httpError(r, 'traces')
       setData((await r.json()) as TracePage)
     } catch (e: any) {
       if (e.name !== 'AbortError') setError(e.message)
@@ -88,7 +106,7 @@ export default function TracesView() {
           headers: { Authorization: 'Bearer ' + key },
         }),
       ])
-      if (!d.ok) throw new Error(`detail: HTTP ${d.status}`)
+      if (!d.ok) throw await httpError(d, 'detail')
       setDetail((await d.json()) as TraceDetail)
       if (c.ok) setConv((await c.json()) as ConversationPage)
     } catch (e: any) {
