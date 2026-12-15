@@ -180,7 +180,7 @@ npm run build   # menghasilkan .dmg (macOS) / .exe (NSIS, Windows) di
   (mis. `~/Library/Application Support/com.harnessinsights.desktop/`).
 - Untuk develop di mesin yang juga menjalankan app lokal di `:9120`, set `ACI_PORT=9121`
   dan sesuaikan `devUrl`/`frontendDist` di `desktop/src-tauri/tauri.conf.json`.
-- Build cross-platform (incl. Windows) diambil dari GitHub Actions (workflow `desktop.yml`).
+- Build installer: `cd desktop && npm run build` (macOS `.dmg` / Windows `.exe` NSIS) di mesin tujuan OS — tanpa CI (workflow GitHub Actions sudah dihapus).
 
 One-shot sync (no server):
 
@@ -320,24 +320,114 @@ partial-line and truncation cases. They assert source hashes are unchanged,
 cumulative totals in SQL (not just adapter results), idempotent re-syncs, and
 FK-safe insert ordering.
 
-Project layout:
+### Project structure
+
+Source vs generated: `bin/`, `dist/`, `data/`, `web/node_modules/`,
+`web/dist/`, `desktop/node_modules/`, `desktop/src-tauri/target/` and
+`desktop/src-tauri/binaries/` are build/generated and gitignored (regenerate via
+`make build`/`make cross`, `npm install`, `cargo build`, or the Docker build).
+`internal/api/static/dist/` is the **committed** embedded SPA bundle (built by the
+web build; `go:embed` ships it in the binary). `.hermes/plans/` holds Hermes
+planning notes (dev tooling, not shipped); `PRD.md` is a local, gitignored product
+doc.
 
 ```
-cmd/auditd                 CLI/server
-internal/adapters          hermes, opencode, claude-code, normalize, registry
-internal/db                schema, upserts, cursors, per-file totals, rollups
-internal/paths             OS-aware path resolution
-internal/pricing           JSON pricing + cache hit
-internal/api               REST/SSE + embedded SPA
-internal/watcher           fsnotify + fingerprint fallback, debounce, SSE hub
-internal/config            config/env loading
-web/                       React + TypeScript dashboard (Vite)
+.                               repo root
+├── .github/                     (tanpa workflow CI — dihapus; build/installer/release lokal saja)
+├── .hermes/plans/               Hermes planning notes (dev tooling, not shipped)
+├── cmd/auditd/main.go           CLI entrypoint (flags, --version, config, server/watch)
+├── deploy/config.example.json   example runtime config (port/db/pricing/harness paths)
+├── desktop/                     Tauri app (local-per-user installer)
+│   ├── download-artifacts.sh    download CI installer artifacts
+│   └── src-tauri/
+│       ├── build-engine.sh      builds frontend + Go sidecar → binaries/auditd-<triple>[.exe]
+│       ├── build.rs             tauri_build entrypoint
+│       ├── Cargo.toml/lock      Rust deps (tauri 2)
+│       ├── tauri.conf.json      product/identifier/devUrl(:9120)/beforeBuildCommand/bundle(dmg,nsis)/externalBin
+│       ├── gen/schemas/         tauri-generated JSON schema
+│       ├── icons/               generated app icons (icns/ico/png per platform)
+│       ├── src/main.rs          Tauri entry (window, sidecar lifecycle, devUrl :9120)
+│       └── binaries/            staged Go sidecar (gitignored, regenerable)
+├── docs/
+│   ├── istilah-dan-definisi.md  glossary (cards/KPIs/terms, Bahasa Indonesia)
+│   ├── pricing - pricing.csv    built-in default pricing source (GLM/DeepSeek)
+│   └── user-manual.md           install/usage/troubleshooting
+├── internal/                    Go backend
+│   ├── adapters/                per-harness readers + normalization + registry
+│   │   ├── hermes/ opencode/ claudecode/   one pkg per harness (state.db / opencode.db / *.jsonl)
+│   │   ├── common/              shared adapter logic
+│   │   ├── normalize/           tool/command + token normalization
+│   │   └── registry.go          adapter registry + /api/adapters/status (+ integration_test.go)
+│   ├── api/                     HTTP handlers + embedded SPA
+│   │   ├── api.go               routes (health, overview, sessions, pricing, events, adapters/status)
+│   │   ├── overview_v2.go       /api/overview-v2 handler
+│   │   ├── aigateway.go         AIGateway relay (status/models) for the API-key cards
+│   │   ├── static/dist/         embedded SPA (go:embed; rebuilt by web build; committed)
+│   │   └── *_test.go
+│   ├── config/                  config/env loading (defaults: ~/.agent-context-insights)
+│   ├── db/                      SQLite schema, upserts, cursors, per-file totals, rollups (+db_test.go)
+│   ├── model/                   data models
+│   ├── paths/                   OS-aware harness data-path resolution (+paths_test.go)
+│   ├── pricing/                 pricing table (default_pricing.csv + JSON) + cache-hit (+csv/tests)
+│   ├── testutil/                synthetic fixtures for tests
+│   └── watcher/                 fsnotify watcher + fingerprint fallback + debounce + SSE hub (+tests)
+├── web/                         React + TypeScript frontend (Vite)
+│   ├── src/                     App.tsx (view/filter state), OverviewV2.tsx, ModelsView.tsx
+│   │                        (models+pricing), InfoModal.tsx (info/terms + version),
+│   │                        SessionCard.tsx, Donut.tsx, format.ts (formatters),
+│   │                        main.tsx (entry), styles.css
+│   ├── index.html, package.json, package-lock.json, tsconfig.json, vite.config.ts
+│   └── (node_modules/, dist/ gitignored; vite builds → ../internal/api/static/dist)
+├── scripts/
+│   ├── build-app.sh             canonical build (frontend + Go, consistent flags)
+│   ├── bump-version.sh          bump VERSION across 5 locations + CHANGELOG
+│   ├── changelog-check.sh       enforce CHANGELOG entry for VERSION/tag
+│   └── smoke-test.sh            smoke-test per run mode (script/docker/desktop engine)
+├── .github/workflows/           CI (desktop.yml, release.yml — see tree above)
+├── .dockerignore                excludes build/data/secrets/VCS from Docker context
+├── .gitignore                   ignores build outputs, data, secrets, OS junk
+├── Makefile                     build/test/race/cross/clean/lint/smoke/changelog-check/docker*
+├── Dockerfile                   3-stage image (frontend → Go embed → alpine runtime, :9120, snapshot --no-watch)
+├── docker-compose.yml           run snapshot server (mounts ./data, :9120, healthcheck)
+├── VERSION                      single source of truth for the version
+├── CHANGELOG.md                 Keep a Changelog; release gate (changelog-check.sh)
+├── go.mod / go.sum              Go module + dependencies
+├── build.sh / run.sh            macOS/Linux build-only / build+run launchers
+├── build.ps1 / run.ps1          Windows PowerShell equivalents
+├── sync.sh                      copy source DB → ./data + restart container (docker resync)
+├── README.md                    this document
+├── PRD.md                       local, gitignored product doc (not source)
+├── bin/  dist/  data/           (gitignored) build outputs / docker snapshot data
+└── internal/                    Go backend (see above)
 ```
 
-Root launchers:
+Key backend packages:
 
-- `build.sh` / `run.sh` — macOS/Linux build and build+run.
-- `build.ps1` / `run.ps1` — Windows PowerShell equivalents.
+- `internal/adapters/` — read each harness read-only and normalize into the unified
+  schema: `hermes/` (`state.db` incl. `profiles/*/state.db`), `opencode/`
+  (`opencode.db` v2 `session_message` + legacy `message`, with fallback),
+  `claudecode/` (recursive `.jsonl`, usage/cache tokens, tool_use/tool_result
+  pairing, thinking/text, command heads), `normalize/` (tool/command + token
+  normalization), `common/` (shared logic), `registry.go` (registry + status).
+- `internal/db/` — SQLite schema and upserts/cursors/rollups; idempotent re-sync.
+- `internal/paths/` — OS-aware resolution of harness data dirs.
+- `internal/pricing/` — default table (`default_pricing.csv`) + `pricing.json`
+  overrides + cache-hit pricing.
+- `internal/api/` — REST/SSE (`api.go`, `overview_v2.go`, `aigateway.go`) and the
+  embedded SPA (`static/dist`).
+- `internal/watcher/` — fsnotify (+ fingerprint fallback) debounce and SSE hub.
+- `internal/config/` — config/env loading; `internal/model/` — data models;
+  `internal/testutil/` — synthetic fixtures.
+
+Root launchers & commands:
+
+- `build.sh` / `run.sh` — macOS/Linux build-only / build+run; `build.ps1` /
+  `run.ps1` — Windows PowerShell equivalents.
+- `make build` / `make cross` / `make test` / `make race` / `make clean` /
+  `make lint` / `make smoke` / `make changelog-check` / `make docker`,
+  `make docker-run`, `make docker-down` — Makefile targets.
+- `./sync.sh` — resync the docker snapshot (`./data`) from the source DB + restart.
+- `scripts/build-app.sh` is the canonical build used by the launchers/Docker.
 
 ## Notes and limits
 
