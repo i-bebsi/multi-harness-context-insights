@@ -75,8 +75,15 @@ export default function ModelsView({
 
   const [models, setModels] = useState<string[] | null>(null)
   const [modelsLoading, setModelsLoading] = useState(false)
+  const [modelsError, setModelsError] = useState('')
 
   const [info, setInfo] = useState<KeyInfoFull | null>(null)
+  const [infoError, setInfoError] = useState('')
+
+  const [healthOk, setHealthOk] = useState<boolean | null>(null)
+  const [healthError, setHealthError] = useState('')
+  const [proxyOk, setProxyOk] = useState<boolean | null>(null)
+  const [proxyError, setProxyError] = useState('')
 
   const [logs, setLogs] = useState<LogsRow[]>([])
   const [logsPage, setLogsPage] = useState(1)
@@ -95,8 +102,14 @@ export default function ModelsView({
     setKey(stored)
     if (!stored) {
       setModels(null)
+      setModelsError('')
       setModelsLoading(false)
       setInfo(null)
+      setInfoError('')
+      setHealthOk(null)
+      setHealthError('')
+      setProxyOk(null)
+      setProxyError('')
       setLogs([])
       setLogsError('')
       setLogsLoading(false)
@@ -115,8 +128,11 @@ export default function ModelsView({
       .then((r) => gatewayJSON(r) as Promise<ModelsResponse>)
       .then((d) => {
         setModels(d.models ?? [])
+        setModelsError(d.error ?? '')
       })
-      .catch(() => {})
+      .catch((e: Error) => {
+        if (e.name !== 'AbortError') setModelsError(e.message)
+      })
       .finally(() => {
         if (!controller.signal.aborted) setModelsLoading(false)
       })
@@ -129,12 +145,31 @@ export default function ModelsView({
       .then((r) => gatewayJSON(r) as Promise<KeyInfoFull>)
       .then((d) => {
         setInfo(d)
+        setInfoError('')
         onCanManagePricing?.(!!d.can_manage_pricing)
       })
       .catch((e: Error) => {
         if (e.name !== 'AbortError') {
           setInfo(null)
+          setInfoError(e.message)
           onCanManagePricing?.(false)
+        }
+      })
+
+    // key health — backend forwards POST /key/health (GET returns 405)
+    fetch('api/aigateway/health', {
+      signal: controller.signal,
+      headers: { Authorization: 'Bearer ' + stored },
+    })
+      .then((r) => gatewayJSON(r))
+      .then(() => {
+        setHealthOk(true)
+        setHealthError('')
+      })
+      .catch((e: Error) => {
+        if (e.name !== 'AbortError') {
+          setHealthOk(false)
+          setHealthError(e.message)
         }
       })
 
@@ -160,6 +195,20 @@ export default function ModelsView({
       })
       .finally(() => {
         if (!controller.signal.aborted) setLogsLoading(false)
+      })
+
+    // proxy readiness (/health/readiness) relayed without a key
+    fetch('api/aigateway/proxyhealth', { signal: controller.signal })
+      .then((r) => gatewayJSON(r))
+      .then(() => {
+        setProxyOk(true)
+        setProxyError('')
+      })
+      .catch((e: Error) => {
+        if (e.name !== 'AbortError') {
+          setProxyOk(false)
+          setProxyError(e.message)
+        }
       })
 
     return () => controller.abort()
@@ -275,7 +324,15 @@ export default function ModelsView({
         </button>
       </div>
 
-      
+      {(infoError || healthError || proxyOk === false || modelsError || logsError) && (
+        <div className="error-banner">
+          {infoError && <div>Key info: {infoError}</div>}
+          {healthError && <div>Key health: {healthError}</div>}
+          {proxyOk === false && <div>Proxy readiness: {proxyError}</div>}
+          {modelsError && <div>Models: {modelsError}</div>}
+          {logsError && <div>Logs: {logsError}</div>}
+        </div>
+      )}
 
       {info?.model_max_budget_usage && perModel.length > 0 && (
         <div className="table-wrap" style={{ margin: '0.5rem 0' }}>
