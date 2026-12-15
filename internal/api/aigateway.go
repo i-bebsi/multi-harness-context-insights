@@ -177,3 +177,179 @@ func aigatewayModelsList(ctx context.Context, key string) ([]string, error) {
 	sort.Strings(models)
 	return models, nil
 }
+
+// bearerKey extracts the Bearer token from the Authorization header.
+func bearerKey(r *http.Request) string {
+	return strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
+}
+
+// aigatewayGet GETs aigatewayBase+path (plus query) using the user's key as a
+// Bearer token. Returns the body, the gateway HTTP status, and a transport error
+// (nil for non-200 so the handler/UI can surface the gateway status, e.g. 403
+// when the virtual key is not allowed the route). The key is never persisted.
+func aigatewayGet(ctx context.Context, key, path string, query url.Values) (body []byte, status int, err error) {
+	u := aigatewayBase + path
+	if len(query) > 0 {
+		u += "?" + query.Encode()
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return nil, 0, err
+	}
+	req.Header.Set("Authorization", "Bearer "+key)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer resp.Body.Close()
+	body, _ = io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	return body, resp.StatusCode, nil
+}
+
+// writeRelayError writes the gateway response: the raw body on 200 (passthrough,
+// gateway-shaped JSON), or an {error} object with the gateway/transport status.
+func writeRelayError(w http.ResponseWriter, status int, body []byte, err error) {
+	if err != nil {
+		if status == 0 {
+			status = http.StatusBadGateway
+		}
+		writeJSON(w, status, map[string]string{"error": err.Error()})
+		return
+	}
+	if status != http.StatusOK {
+		writeJSON(w, status, map[string]string{"error": strings.TrimSpace(string(body))})
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Write(body)
+}
+
+// aigatewayKeyInfoFull is the enriched view of /key/info: alias, total spend,
+// max budget, budget window (duration/reset), per-model budget usage, requests.
+// Handles the flat (<=1.74) and wrapped {key,info} (>=1.81) shapes; absent
+// fields stay zero/empty (availability varies by LiteLLM version — verify against
+// a real response and adjust here if needed).
+type aigatewayKeyInfoFull struct {
+	Configured           bool               `json:"configured"`
+	KeyName              string             `json:"key_name,omitempty"`
+	KeyAlias             string             `json:"key_alias,omitempty"`
+	Spend                float64            `json:"spend"`
+	MaxBudget            float64            `json:"max_budget"`
+	BudgetDuration       string             `json:"budget_duration,omitempty"`
+	BudgetResetAt        string             `json:"budget_reset_at,omitempty"`
+	ModelMaxBudgetUsage  map[string]float64 `json:"model_max_budget_usage,omitempty"`
+	Requests             int                `json:"requests,omitempty"`
+}
+
+type aigatewayKeyInfoFlat struct {
+	KeyName             string             `json:"key_name"`
+	KeyAlias            string             `json:"key_alias"`
+	Spend               float64            `json:"spend"`
+	MaxBudget           float64            `json:"max_budget"`
+	BudgetDuration      string             `json:"budget_duration"`
+	BudgetResetAt       string             `json:"budget_reset_at"`
+	Requests            int                `json:"requests"`
+	ModelMaxBudgetUsage map[string]float64 `json:"model_max_budget_usage"`
+}
+
+type aigatewayKeyInfoWrapped struct {
+	Info aigatewayKeyInfoFlat `json:"info"`
+}
+
+// aigatewayKeyInfoFull fetches /key/info and returns the enriched struct.
+func fetchKeyInfoFull(ctx context.Context, key string) (aigatewayKeyInfoFull, int, error) {
+	body, status, err := aigatewayGet(ctx, key, "/key/info", nil)
+	if err != nil {
+		return aigatewayKeyInfoFull{Configured: false}, status, err
+	}
+	if status != http.StatusOK {
+		return aigatewayKeyInfoFull{Configured: false}, status, fmt.Errorf("aigateway /key/info HTTP %d: %s", status, strings.TrimSpace(string(body)))
+	}
+	var flat aigatewayKeyInfoFlat
+	var wrapped aigatewayKeyInfoWrapped
+	_ = json.Unmarshal(body, &flat)
+	_ = json.Unmarshal(body, &wrapped)
+	out := aigatewayKeyInfoFull{Configured: true}
+	if wrapped.Info.KeyName != "" || wrapped.Info.KeyAlias != "" {
+		out.KeyName = wrapped.Info.KeyName
+		out.KeyAlias = wrapped.Info.KeyAlias
+		out.Spend = wrapped.Info.Spend
+		out.MaxBudget = wrapped.Info.MaxBudget
+		out.BudgetDuration = wrapped.Info.BudgetDuration
+		out.BudgetResetAt = wrapped.Info.BudgetResetAt
+		out.Requests = wrapped.Info.Requests
+		out.ModelMaxBudgetUsage = wrapped.Info.ModelMaxBudgetUsage
+	} else {
+		out.KeyName = flat.KeyName
+		out.KeyAlias = flat.KeyAlias
+		out.Spend = flat.Spend
+		out.MaxBudget = flat.MaxBudget
+		out.BudgetDuration = flat.BudgetDuration
+		out.BudgetResetAt = flat.BudgetResetAt
+		out.Requests = flat.Requests
+		out.ModelMaxBudgetUsage = flat.ModelMaxBudgetUsage
+	}
+	if out.KeyAlias == "" {
+		out.KeyAlias = out.KeyName
+	}
+	return out, status, nil
+}
+
+// handleAIGatewayKeyInfo relays /key/info and returns the enriched key view.
+func (s *Server) handleAIGatewayKeyInfo(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", http.MethodGet)
+		writeErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	key := bearerKey(r)
+	if key == "" {
+		writeJSON(w, http.StatusOK, aigatewayKeyInfoFull{Configured: false})
+		return
+	}
+	info, status, err := fetchKeyInfoFull(r.Context(), key)
+	if err != nil {
+		writeRelayError(w, status, nil, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, info)
+}
+
+// handleAIGatewayProxy relays a GET to aigatewayBase+path with the user's key and
+// passes the gateway body/status through (for /key/health, /key/spend/report,
+// /spend/logs). Query params (dates/page/limit) are forwarded from the client.
+func (s *Server) handleAIGatewayProxy(w http.ResponseWriter, r *http.Request, path string) {
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", http.MethodGet)
+		writeErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	key := bearerKey(r)
+	if key == "" {
+		writeJSON(w, http.StatusOK, map[string]any{"configured": false})
+		return
+	}
+	body, status, err := aigatewayGet(r.Context(), key, path, r.URL.Query())
+	if err != nil || status != http.StatusOK {
+		writeRelayError(w, status, body, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Write(body)
+}
+
+// handleAIGatewayKeyHealth relays GET /key/health (health of the virtual key).
+func (s *Server) handleAIGatewayKeyHealth(w http.ResponseWriter, r *http.Request) {
+	s.handleAIGatewayProxy(w, r, "/key/health")
+}
+
+// handleAIGatewaySpend relays GET /key/spend/report (spend report for the key).
+func (s *Server) handleAIGatewaySpend(w http.ResponseWriter, r *http.Request) {
+	s.handleAIGatewayProxy(w, r, "/key/spend/report")
+}
+
+// handleAIGatewayLogs relays GET /spend/logs (spend/request logs; forwards
+// start_date/end_date/key/page/limit from the client).
+func (s *Server) handleAIGatewayLogs(w http.ResponseWriter, r *http.Request) {
+	s.handleAIGatewayProxy(w, r, "/spend/logs")
+}

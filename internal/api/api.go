@@ -49,6 +49,10 @@ func NewAPI(d *db.DB, reg *adapters.Registry, hub *watcher.Hub, p *pricing.Prici
 	mux.HandleFunc("/api/pricing.csv", s.handlePricingCSV)
 	mux.HandleFunc("/api/aigateway/status", s.handleAIGatewayStatus)
 	mux.HandleFunc("/api/aigateway/models", s.handleAIGatewayModels)
+	mux.HandleFunc("/api/aigateway/keyinfo", s.handleAIGatewayKeyInfo)
+	mux.HandleFunc("/api/aigateway/health", s.handleAIGatewayKeyHealth)
+	mux.HandleFunc("/api/aigateway/spend", s.handleAIGatewaySpend)
+	mux.HandleFunc("/api/aigateway/logs", s.handleAIGatewayLogs)
 	mux.HandleFunc("/api/events", s.handleEvents)
 	mux.Handle("/", staticHandler())
 	return mux
