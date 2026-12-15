@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { fmtCost2, fmtDuration, fmtInt, fmtPct, fmtPrice } from './format'
 
 type ModelsResponse = {
@@ -34,76 +34,12 @@ const tsMs = (v: unknown): number | null => {
   const t = Date.parse(String(v))
   return Number.isNaN(t) ? null : t
 }
-const trunc = (s: string, n = 140) => (s.length > n ? s.slice(0, n) + '…' : s)
-const cellVal = (v: unknown, n = 140): string => {
-  if (v == null) return '—'
-  if (typeof v === 'string') return trunc(v.trim() === '' ? '—' : v, n)
-  if (typeof v === 'number' || typeof v === 'boolean') return String(v)
-  try {
-    return trunc(JSON.stringify(v), n)
-  } catch {
-    return trunc(String(v), n)
-  }
-}
-const detailPre: CSSProperties = {
-  whiteSpace: 'pre-wrap',
-  wordBreak: 'break-word',
-  margin: '4px 0',
-  maxHeight: 420,
-  overflow: 'auto',
-}
-const MAX_DETAIL = 20000
 const LOGS_PAGE_SIZE = 20
-function renderContent(v: unknown): ReactNode {
-  const cap = (s: string) => (s.length > MAX_DETAIL ? s.slice(0, MAX_DETAIL) + '\n… (terpotong)' : s)
-  if (v == null) return <em style={{ opacity: 0.7 }}>— (tidak ada)</em>
-  if (typeof v === 'string') {
-    const s = v.trim()
-    if (!s) return <em style={{ opacity: 0.7 }}>— (kosong)</em>
-    try {
-      return <pre style={detailPre}>{cap(JSON.stringify(JSON.parse(s), null, 2))}</pre>
-    } catch {
-      return <pre style={detailPre}>{cap(s)}</pre>
-    }
-  }
-  if (Array.isArray(v)) {
-    if (v.length === 0) return <em style={{ opacity: 0.7 }}>— (kosong)</em>
-    return (
-      <div style={detailPre}>
-        {v.map((m, idx) => {
-          if (m && typeof m === 'object') {
-            const mm = m as Record<string, unknown>
-            const role = (mm.role ?? mm.from ?? '') as string | undefined
-            const content = mm.content ?? mm.text ?? mm.message
-            return (
-              <div key={idx} style={{ margin: '4px 0' }}>
-                {role ? <strong>{role}: </strong> : null}
-                {renderContent(content ?? mm)}
-              </div>
-            )
-          }
-          return <div key={idx}>{renderContent(m)}</div>
-        })}
-      </div>
-    )
-  }
-  if (typeof v === 'object') {
-    const o = v as Record<string, unknown>
-    const choices = o.choices as unknown[] | undefined
-    if (Array.isArray(choices) && choices.length > 0) {
-      const c = choices[0] as Record<string, unknown>
-      const msg = (c.message ?? c.text) as unknown
-      if (msg && typeof msg === 'object') {
-        const mm = msg as Record<string, unknown>
-        return <pre style={detailPre}>{cap(JSON.stringify(mm.content ?? mm, null, 2))}</pre>
-      }
-      if (typeof c.text === 'string') return <pre style={detailPre}>{cap(c.text)}</pre>
-    }
-    if (typeof o.content === 'string') return <pre style={detailPre}>{cap(o.content)}</pre>
-    return <pre style={detailPre}>{cap(JSON.stringify(v, null, 2))}</pre>
-  }
-  return <code>{String(v)}</code>
+const MODEL_ALIASES: Record<string, string> = {
+  'deepseek-ai/DeepSeek-V4-Flash-0731': 'nvidia-dgx',
 }
+const displayModel = (m: string) => MODEL_ALIASES[m] ?? m
+
 
 // gatewayJSON: parse OK JSON, or throw with the gateway's error body so the UI
 // shows WHY (e.g. 403 allowed_routes, 500 detail) instead of just the status.
@@ -158,7 +94,6 @@ export default function ModelsView() {
   const [logsPages, setLogsPages] = useState<number | null>(null)
   const [logsLoading, setLogsLoading] = useState(false)
   const [logsError, setLogsError] = useState('')
-  const [expanded, setExpanded] = useState<number | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -279,10 +214,6 @@ export default function ModelsView() {
 
     return () => controller.abort()
   }, [keyVer, logsPage])
-
-  useEffect(() => {
-    setExpanded(null)
-  }, [logsPage])
 
   function saveKey() {
     const v = keyInput.trim()
@@ -418,7 +349,7 @@ export default function ModelsView() {
               <tr key={m}>
                 <td className="idx">{i + 1}</td>
                 <td>
-                  <code>{m}</code>
+                  <code>{displayModel(m)}</code>
                 </td>
               </tr>
             ))}
@@ -489,33 +420,17 @@ export default function ModelsView() {
                           return typeof d === 'number' ? d : null
                         })()
                   const duration = durSec != null ? fmtDuration(durSec) : '—'
-                  const open = expanded === i
                   return (
-                    <Fragment key={i}>
-                      <tr onClick={() => setExpanded(open ? null : i)} style={{ cursor: 'pointer' }}>
-                        <td className="idx">{(logsPage - 1) * LOGS_PAGE_SIZE + i + 1}</td>
-                        <td className="muted small">{time}</td>
-                        <td><code>{model}</code></td>
-                        <td>{tokensCell}</td>
-                        <td className="muted small">{spend}</td>
-                        <td className="muted small">{duration}</td>
-                        <td className="muted small">{callType}</td>
-                        <td>
-                          {asStr(pick(r, 'request_id')) || '—'}{' '}
-                          <span className="muted">{open ? '▾' : '▸'}</span>
-                        </td>
-                      </tr>
-                      {open && (
-                        <tr>
-                          <td colSpan={8} style={{ background: 'rgba(127,127,127,0.06)' }}>
-                            <div style={{ margin: '4px 0' }}>
-                              <strong>Metadata:</strong>
-                              {renderContent(pick(r, 'metadata'))}
-                            </div>
-                          </td>
-                        </tr>
-                      )}
-                    </Fragment>
+                    <tr key={i}>
+                      <td className="idx">{(logsPage - 1) * LOGS_PAGE_SIZE + i + 1}</td>
+                      <td className="muted small">{time}</td>
+                      <td><code>{displayModel(model)}</code></td>
+                      <td>{tokensCell}</td>
+                      <td className="muted small">{spend}</td>
+                      <td className="muted small">{duration}</td>
+                      <td className="muted small">{callType}</td>
+                      <td>{asStr(pick(r, 'request_id')) || '—'}</td>
+                    </tr>
                   )
                 })}
               </tbody>
