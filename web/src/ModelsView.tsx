@@ -40,6 +40,8 @@ const MODEL_ALIASES: Record<string, string> = {
   'deepseek-ai/DeepSeek-V4-Flash-0731': 'nvidia-dgx',
 }
 const displayModel = (m: string) => MODEL_ALIASES[m] ?? m
+const fmtDate = (ms: number) =>
+  new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 
 type RekapModel = {
   model: string
@@ -52,11 +54,17 @@ type RekapModel = {
 type Rekap = {
   requests: number
   totalTokens: number
+  totalPromptTok: number
+  totalCompletionTok: number
   totalSpend: number
   avgTokensPerRequest: number
   avgSpendPerRequest: number
   topModel: string
   topModelByTokens: string
+  topModelBySpend: string
+  topModelBySpendSpend: number
+  rangeStart: number | null
+  rangeEnd: number | null
   byModel: RekapModel[]
 }
 
@@ -66,7 +74,11 @@ const aggregateLogs = (rows: LogsRow[]): Rekap => {
   const map = new Map<string, RekapModel>()
   let requests = 0
   let totalTokens = 0
+  let totalPromptTok = 0
+  let totalCompletionTok = 0
   let totalSpend = 0
+  let rangeStart: number | null = null
+  let rangeEnd: number | null = null
   for (const r of rows) {
     requests++
     const model = asStr(pick(r, 'model', 'model_name')) || '—'
@@ -76,7 +88,14 @@ const aggregateLogs = (rows: LogsRow[]): Rekap => {
     const spendRaw = pick(r, 'spend', 'cost', 'total_cost')
     const spend = spendRaw == null ? 0 : asNum(spendRaw)
     totalTokens += totalTok
+    totalPromptTok += promptTok
+    totalCompletionTok += completionTok
     totalSpend += spend
+    const startMs = tsMs(pick(r, 'startTime', 'start_time', 'created_at'))
+    if (startMs != null) {
+      if (rangeStart == null || startMs < rangeStart) rangeStart = startMs
+      if (rangeEnd == null || startMs > rangeEnd) rangeEnd = startMs
+    }
     const cur = map.get(model) ?? { model, requests: 0, promptTok: 0, completionTok: 0, totalTok: 0, spend: 0 }
     cur.requests++
     cur.promptTok += promptTok
@@ -86,16 +105,25 @@ const aggregateLogs = (rows: LogsRow[]): Rekap => {
     map.set(model, cur)
   }
   const byModel = [...map.values()].sort((a, b) => b.requests - a.requests || b.totalTok - a.totalTok)
+  const bySpend = [...map.values()].sort((a, b) => b.spend - a.spend || b.requests - a.requests)
   const topModel = byModel[0]?.model ?? '—'
   const topModelByTokens = [...map.values()].sort((a, b) => b.totalTok - a.totalTok)[0]?.model ?? '—'
+  const topModelBySpend = bySpend[0]?.model ?? '—'
+  const topModelBySpendSpend = bySpend[0]?.spend ?? 0
   return {
     requests,
     totalTokens,
+    totalPromptTok,
+    totalCompletionTok,
     totalSpend,
     avgTokensPerRequest: requests ? totalTokens / requests : 0,
     avgSpendPerRequest: requests ? totalSpend / requests : 0,
     topModel,
     topModelByTokens,
+    topModelBySpend,
+    topModelBySpendSpend,
+    rangeStart,
+    rangeEnd,
     byModel,
   }
 }
@@ -555,7 +583,12 @@ export default function ModelsView({
         <div className="panel" style={{ marginTop: '1rem' }}>
           <div className="panel-head">
             <h2>Usage summary</h2>
-            <span className="muted">{fmtInt(rekap.requests)} requests · all logs</span>
+            <span className="muted">
+              {fmtInt(rekap.requests)} requests · all logs
+              {rekap.rangeStart != null && rekap.rangeEnd != null
+                ? ` · ${fmtDate(rekap.rangeStart)} → ${fmtDate(rekap.rangeEnd)}`
+                : ''}
+            </span>
           </div>
           <div className="grid three">
             <div className="kpi">
@@ -567,6 +600,13 @@ export default function ModelsView({
               <span className="kpi-label">Total tokens</span>
               <strong>{fmtInt(rekap.totalTokens)}</strong>
               <span className="kpi-sub">{fmtInt(rekap.requests)} requests</span>
+            </div>
+            <div className="kpi">
+              <span className="kpi-label">Prompt vs completion tokens</span>
+              <strong>
+                {fmtInt(rekap.totalPromptTok)} / {fmtInt(rekap.totalCompletionTok)}
+              </strong>
+              <span className="kpi-sub">prompt / completion tokens</span>
             </div>
             <div className="kpi">
               <span className="kpi-label">Total spend</span>
@@ -582,6 +622,11 @@ export default function ModelsView({
               <span className="kpi-label">Top model by tokens</span>
               <strong>{displayModel(rekap.topModelByTokens)}</strong>
               <span className="kpi-sub">most tokens</span>
+            </div>
+            <div className="kpi">
+              <span className="kpi-label">Top model by spend</span>
+              <strong>{displayModel(rekap.topModelBySpend)}</strong>
+              <span className="kpi-sub">{fmtCost2(rekap.topModelBySpendSpend)} spend</span>
             </div>
             <div className="kpi">
               <span className="kpi-label">Model count</span>
