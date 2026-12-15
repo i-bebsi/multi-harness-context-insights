@@ -345,7 +345,8 @@ export default function ModelsView() {
         </div>
       )}
 
-      <div className="panel" style={{ marginTop: '0.75rem' }}>
+      <div className="models-row">
+        <div className="panel" style={{ marginTop: '0' }}>
         <div className="panel-head">
           <h3>Models</h3>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -375,16 +376,18 @@ export default function ModelsView() {
                       <code>{displayModel(m)}</code>
                     </td>
                     <td>
-                      <button className="btn-small" onClick={() => void checkModel(m)} disabled={checkingAll}>
-                        Check
-                      </button>
-                      <details className="health-detail">
-                        <summary>{hr ? (hr.ok ? '✓' : '✗') : '—'}</summary>
-                        <div className="health-detail-body">
-                          <div>model: <code>{displayModel(m)}</code> <span className="muted small">({m})</span></div>
-                          {hr ? (hr.error ? <div className="error">{hr.error}</div> : <pre>{JSON.stringify(hr.body, null, 2)}</pre>) : <div className="muted small">Belum dicek</div>}
-                        </div>
-                      </details>
+                      <span className="health-row">
+                        <button className="btn-small" onClick={() => void checkModel(m)} disabled={checkingAll}>
+                          Check
+                        </button>
+                        <details className="health-detail">
+                          <summary className="health-icon">{hr ? (hr.ok ? '✓' : '✗') : '—'}</summary>
+                          <div className="health-detail-body">
+                            <div>model: <code>{displayModel(m)}</code> <span className="muted small">({m})</span></div>
+                            {hr ? (hr.error ? <div className="error">{hr.error}</div> : <pre>{JSON.stringify(hr.body, null, 2)}</pre>) : <div className="muted small">Belum dicek</div>}
+                          </div>
+                        </details>
+                      </span>
                     </td>
                   </tr>
                 )
@@ -393,10 +396,10 @@ export default function ModelsView() {
           </table>
         </div>
       </div>
-      <div className="panel" style={{ marginTop: '1rem' }}>
-        <div className="panel-head">
-          <h3>Key info</h3>
-        </div>
+      <div className="panel" style={{ marginTop: '0' }}>
+          <div className="panel-head">
+            <h3>Key info</h3>
+          </div>
         <div className="keycard-row">
           <span className="k-label">Alias key</span>
           <span className="k-value mono">{info?.key_alias || info?.key_name || '—'}</span>
@@ -429,6 +432,7 @@ export default function ModelsView() {
             {resetRel}
           </span>
         </div>
+          </div>
       </div>
 
       <div className="panel" style={{ marginTop: '1rem' }}>
