@@ -42,6 +42,10 @@ const MODEL_ALIASES: Record<string, string> = {
 const displayModel = (m: string) => MODEL_ALIASES[m] ?? m
 const fmtDate = (ms: number) =>
   new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+const fmtDateDMY = (ms: number) => {
+  const d = new Date(ms)
+  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`
+}
 
 type RekapModel = {
   model: string
@@ -548,34 +552,54 @@ export default function ModelsView({
           <div className="mu-tile">
             <span className="mu-label">Most-used model</span>
             <span className="mu-value mono">{rekap ? displayModel(rekap.topModel) : '—'}</span>
+            {rekap && <span className="mu-sub">most requests</span>}
           </div>
           <div className="mu-tile">
             <span className="mu-label">Avg tokens/request</span>
             <span className="mu-value">{rekap ? fmtInt(Math.round(rekap.avgTokensPerRequest)) : '—'}</span>
+            {rekap && <span className="mu-sub">average usage</span>}
           </div>
           <div className="mu-tile">
             <span className="mu-label">Top model by tokens</span>
             <span className="mu-value mono">{rekap ? displayModel(rekap.topModelByTokens) : '—'}</span>
+            {rekap && <span className="mu-sub">most tokens</span>}
           </div>
           <div className="mu-tile">
             <span className="mu-label">Total tokens</span>
             <span className="mu-value">{rekap ? fmtInt(rekap.totalTokens) : '—'}</span>
+            {rekap && <span className="mu-sub">{fmtInt(rekap.requests)} requests</span>}
           </div>
           <div className="mu-tile">
             <span className="mu-label">Top model by spend</span>
             <span className="mu-value mono">{rekap ? displayModel(rekap.topModelBySpend) : '—'}</span>
+            {rekap && <span className="mu-sub">{fmtCost2(rekap.topModelBySpendSpend)} spend</span>}
           </div>
           <div className="mu-tile">
             <span className="mu-label">Total spend</span>
             <span className="mu-value">{rekap ? fmtCost(rekap.totalSpend) : '—'}</span>
+            {rekap && <span className="mu-sub">avg {fmtCost(rekap.avgSpendPerRequest)}/request</span>}
           </div>
           <div className="mu-tile wide">
             <span className="mu-label">Prompt vs completion tokens</span>
             <span className="mu-value">
               {rekap ? `${fmtInt(rekap.totalPromptTok)} / ${fmtInt(rekap.totalCompletionTok)}` : '—'}
             </span>
+            {rekap && <span className="mu-sub">prompt / completion tokens</span>}
+          </div>
+          <div className="mu-tile wide">
+            <span className="mu-label">Model count</span>
+            <span className="mu-value">{rekap ? fmtInt(rekap.byModel.length) : '—'}</span>
+            {rekap && <span className="mu-sub">{fmtInt(rekap.requests)} total requests</span>}
           </div>
         </div>
+        {rekap && (
+          <div className="mu-foot">
+            {fmtInt(rekap.requests)} requests · all logs
+            {rekap.rangeStart != null && rekap.rangeEnd != null
+              ? ` · ${fmtDateDMY(rekap.rangeStart)} → ${fmtDateDMY(rekap.rangeEnd)}`
+              : ''}
+          </div>
+        )}
       </div>
       <div className="panel" style={{ marginTop: '0' }}>
           <div className="panel-head">
