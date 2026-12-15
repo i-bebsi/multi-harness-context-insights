@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { fmtCost2, fmtDuration, fmtInt, fmtPct, fmtPrice } from './format'
 
 type ModelsResponse = {
@@ -44,6 +44,64 @@ const cellVal = (v: unknown, n = 140): string => {
   } catch {
     return trunc(String(v), n)
   }
+}
+const detailPre: CSSProperties = {
+  whiteSpace: 'pre-wrap',
+  wordBreak: 'break-word',
+  margin: '4px 0',
+  maxHeight: 420,
+  overflow: 'auto',
+}
+const MAX_DETAIL = 20000
+function renderContent(v: unknown): ReactNode {
+  const cap = (s: string) => (s.length > MAX_DETAIL ? s.slice(0, MAX_DETAIL) + '\n… (terpotong)' : s)
+  if (v == null) return <em style={{ opacity: 0.7 }}>— (tidak ada)</em>
+  if (typeof v === 'string') {
+    const s = v.trim()
+    if (!s) return <em style={{ opacity: 0.7 }}>— (kosong)</em>
+    try {
+      return <pre style={detailPre}>{cap(JSON.stringify(JSON.parse(s), null, 2))}</pre>
+    } catch {
+      return <pre style={detailPre}>{cap(s)}</pre>
+    }
+  }
+  if (Array.isArray(v)) {
+    if (v.length === 0) return <em style={{ opacity: 0.7 }}>— (kosong)</em>
+    return (
+      <div style={detailPre}>
+        {v.map((m, idx) => {
+          if (m && typeof m === 'object') {
+            const mm = m as Record<string, unknown>
+            const role = (mm.role ?? mm.from ?? '') as string | undefined
+            const content = mm.content ?? mm.text ?? mm.message
+            return (
+              <div key={idx} style={{ margin: '4px 0' }}>
+                {role ? <strong>{role}: </strong> : null}
+                {renderContent(content ?? mm)}
+              </div>
+            )
+          }
+          return <div key={idx}>{renderContent(m)}</div>
+        })}
+      </div>
+    )
+  }
+  if (typeof v === 'object') {
+    const o = v as Record<string, unknown>
+    const choices = o.choices as unknown[] | undefined
+    if (Array.isArray(choices) && choices.length > 0) {
+      const c = choices[0] as Record<string, unknown>
+      const msg = (c.message ?? c.text) as unknown
+      if (msg && typeof msg === 'object') {
+        const mm = msg as Record<string, unknown>
+        return <pre style={detailPre}>{cap(JSON.stringify(mm.content ?? mm, null, 2))}</pre>
+      }
+      if (typeof c.text === 'string') return <pre style={detailPre}>{cap(c.text)}</pre>
+    }
+    if (typeof o.content === 'string') return <pre style={detailPre}>{cap(o.content)}</pre>
+    return <pre style={detailPre}>{cap(JSON.stringify(v, null, 2))}</pre>
+  }
+  return <code>{String(v)}</code>
 }
 
 // gatewayJSON: parse OK JSON, or throw with the gateway's error body so the UI
@@ -99,6 +157,7 @@ export default function ModelsView() {
   const [logsPages, setLogsPages] = useState<number | null>(null)
   const [logsLoading, setLogsLoading] = useState(false)
   const [logsError, setLogsError] = useState('')
+  const [expanded, setExpanded] = useState<number | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -219,6 +278,10 @@ export default function ModelsView() {
 
     return () => controller.abort()
   }, [keyVer, logsPage])
+
+  useEffect(() => {
+    setExpanded(null)
+  }, [logsPage])
 
   function saveKey() {
     const v = keyInput.trim()
@@ -425,17 +488,37 @@ export default function ModelsView() {
                           return typeof d === 'number' ? d : null
                         })()
                   const duration = durSec != null ? fmtDuration(durSec) : '—'
+                  const open = expanded === i
                   return (
-                    <tr key={i}>
-                      <td>{asStr(pick(r, 'request_id')) || '—'}</td>
-                      <td><code>{model}</code></td>
-                      <td className="muted small">{callType}</td>
-                      <td>{tokensCell}</td>
-                      <td className="muted small">{spend}</td>
-                      <td className="muted small">{time}</td>
-                      <td className="muted small">{duration}</td>
-                      <td className="muted small">{cellVal(pick(r, 'metadata'), 160)}</td>
-                    </tr>
+                    <Fragment key={i}>
+                      <tr onClick={() => setExpanded(open ? null : i)} style={{ cursor: 'pointer' }}>
+                        <td>
+                          {asStr(pick(r, 'request_id')) || '—'}{' '}
+                          <span className="muted">{open ? '▾' : '▸'}</span>
+                        </td>
+                        <td><code>{model}</code></td>
+                        <td className="muted small">{callType}</td>
+                        <td>{tokensCell}</td>
+                        <td className="muted small">{spend}</td>
+                        <td className="muted small">{time}</td>
+                        <td className="muted small">{duration}</td>
+                        <td className="muted small">{cellVal(pick(r, 'metadata'), 160)}</td>
+                      </tr>
+                      {open && (
+                        <tr>
+                          <td colSpan={8} style={{ background: 'rgba(127,127,127,0.06)' }}>
+                            <div style={{ margin: '4px 0' }}>
+                              <strong>Prompt / messages:</strong>
+                              {renderContent(pick(r, 'messages'))}
+                            </div>
+                            <div style={{ margin: '8px 0 4px' }}>
+                              <strong>Response:</strong>
+                              {renderContent(pick(r, 'response'))}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
                   )
                 })}
               </tbody>
