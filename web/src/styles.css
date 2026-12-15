@@ -926,13 +926,13 @@ tr:last-child td {
   margin: 0.75rem 0;
 }
 .models-layout > .table-wrap {
-  flex: 1 1 320px;
+  flex: 1 1 280px;
   min-width: 0;
   margin: 0;
 }
 .models-layout > .keycard {
-  flex: 0 1 300px;
-  min-width: 240px;
+  flex: 0 1 460px;
+  min-width: 320px;
 }
 .keycard {
   background: var(--panel);

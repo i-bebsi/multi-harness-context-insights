@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { fmtCost2, fmtDuration, fmtInt, fmtPct, fmtPrice } from './format'
 
 type ModelsResponse = {
@@ -61,15 +61,7 @@ const gatewayJSON = async (r: Response): Promise<unknown> => {
   throw new Error(`HTTP ${r.status}${detail ? ': ' + String(detail).slice(0, 300) : ''}`)
 }
 
-function Kpi({ label, value, sub, subClass }: { label: string; value: ReactNode; sub?: ReactNode; subClass?: string }) {
-  return (
-    <div className="kpi">
-      <div className="kpi-label">{label}</div>
-      <strong>{value}</strong>
-      {sub != null && <div className={`kpi-sub ${subClass ?? ''}`.trim()}>{sub}</div>}
-    </div>
-  )
-}
+
 
 export default function ModelsView() {
   const [key, setKey] = useState(() => localStorage.getItem('aci-aigateway-key') ?? '')
@@ -81,7 +73,6 @@ export default function ModelsView() {
   const [modelsError, setModelsError] = useState('')
 
   const [info, setInfo] = useState<KeyInfoFull | null>(null)
-  const [infoLoading, setInfoLoading] = useState(false)
   const [infoError, setInfoError] = useState('')
 
   const [healthOk, setHealthOk] = useState<boolean | null>(null)
@@ -105,7 +96,6 @@ export default function ModelsView() {
       setModelsLoading(false)
       setInfo(null)
       setInfoError('')
-      setInfoLoading(false)
       setHealthOk(null)
       setHealthError('')
       setProxyOk(null)
@@ -118,7 +108,6 @@ export default function ModelsView() {
       return () => controller.abort()
     }
     setModelsLoading(true)
-    setInfoLoading(true)
 
     // models
     fetch('api/aigateway/models', {
@@ -152,9 +141,6 @@ export default function ModelsView() {
           setInfo(null)
           setInfoError(e.message)
         }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setInfoLoading(false)
       })
 
     // key health — backend forwards POST /key/health (GET returns 405)
@@ -227,15 +213,7 @@ export default function ModelsView() {
   const budgetLevel =
     info && info.max_budget > 0 ? (pct >= 0.9 ? 'budget-high' : pct >= 0.7 ? 'budget-mid' : 'budget-low') : ''
   const perModel = info?.model_max_budget_usage ? Object.entries(info.model_max_budget_usage) : []
-  const healthText = healthOk === true ? 'healthy' : healthOk === false ? 'unavailable' : '—'
-  const proxyText = proxyOk === true ? 'proxy up' : proxyOk === false ? 'proxy down' : 'proxy …'
-  const healthSub =
-    (healthOk === false
-      ? healthError.includes('403')
-        ? 'key needs allowed_routes for /key/health'
-        : healthError
-      : 'via /key/health (POST)') +
-    ` · ${proxyText}${proxyOk === false ? ` (${proxyError})` : ''}`
+  
 
   const resetMs = info?.budget_reset_at ? tsMs(info.budget_reset_at) : null
   const resetFmt =
@@ -303,31 +281,7 @@ export default function ModelsView() {
         </div>
       </div>
 
-      <div className="v2-kpis" style={{ margin: '0.75rem 0' }}>
-        <Kpi
-          label="API Key"
-          value={info?.key_alias || info?.key_name || '—'}
-          sub={info ? `spend ${fmtCost2(info.spend)} / max ${fmtPrice(info.max_budget)}` : infoLoading ? 'loading…' : 'key info'}
-        />
-        <Kpi
-          label="Budget used"
-          value={info && info.max_budget > 0 ? fmtPct(pct) : '—'}
-          sub={
-            info
-              ? info.max_budget > 0
-                ? `${info.budget_duration ? 'window ' + info.budget_duration : ''}${info.budget_reset_at ? ' · reset ' + info.budget_reset_at : ''}`
-                : 'no max budget'
-              : 'loading…'
-          }
-          subClass={budgetLevel || undefined}
-        />
-        <Kpi label="Key health" value={healthText} sub={healthSub} />
-        <Kpi
-          label="Usage"
-          value={fmtInt(info?.requests ?? 0)}
-          sub={info ? `${perModel.length} model(s) with budget usage` : 'loading…'}
-        />
-      </div>
+      
 
       {(infoError || healthError || proxyOk === false || modelsError) && (
         <div className="error-banner">
