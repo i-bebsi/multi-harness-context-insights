@@ -398,9 +398,7 @@ export default function ModelsView() {
                   <th>Spend</th>
                   <th>Time</th>
                   <th>Duration</th>
-                  <th>TTFT</th>
                   <th>Metadata</th>
-                  <th>Response</th>
                 </tr>
               </thead>
               <tbody>
@@ -427,20 +425,16 @@ export default function ModelsView() {
                           return typeof d === 'number' ? d : null
                         })()
                   const duration = durSec != null ? fmtDuration(durSec) : '—'
-                  const ttftRaw = pick(r, 'ttft', 'time_to_first_token', 'response_time', 'latency')
-                  const ttft = ttftRaw == null ? '—' : typeof ttftRaw === 'number' ? fmtDuration(ttftRaw) : asStr(ttftRaw)
                   return (
                     <tr key={i}>
-                      <td className="muted small">{cellVal(pick(r, 'request_id'), 24)}</td>
+                      <td>{asStr(pick(r, 'request_id')) || '—'}</td>
                       <td><code>{model}</code></td>
                       <td className="muted small">{callType}</td>
                       <td>{tokensCell}</td>
                       <td className="muted small">{spend}</td>
                       <td className="muted small">{time}</td>
                       <td className="muted small">{duration}</td>
-                      <td className="muted small">{ttft}</td>
                       <td className="muted small">{cellVal(pick(r, 'metadata'), 160)}</td>
-                      <td className="muted small">{cellVal(pick(r, 'response'), 200)}</td>
                     </tr>
                   )
                 })}
