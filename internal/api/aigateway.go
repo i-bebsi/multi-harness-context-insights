@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -389,8 +390,8 @@ func (s *Server) handleAIGatewayLogs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// LiteLLM /spend/logs/v2 (paginated). v1 /spend/logs is deprecated and
-	// returns 500 for virtual keys. Pass api_key=<caller> so the query is scoped
-	// to this key (without it the endpoint returns logs for all keys).
+	// returns 500 for virtual keys. api_key matches the stored key HASH, so pass
+	// sha256 hex of the key; without it the endpoint returns logs for all keys.
 	q := url.Values{}
 	page := r.URL.Query().Get("page")
 	if page == "" {
@@ -402,7 +403,8 @@ func (s *Server) handleAIGatewayLogs(w http.ResponseWriter, r *http.Request) {
 		pageSize = "20"
 	}
 	q.Set("page_size", pageSize)
-	q.Set("api_key", key)
+	keyHash := fmt.Sprintf("%x", sha256.Sum256([]byte(key)))
+	q.Set("api_key", keyHash)
 	if v := r.URL.Query().Get("start_date"); v != "" {
 		q.Set("start_date", v)
 	} else {

@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -348,8 +350,10 @@ func TestHandleAIGatewayLogsV2(t *testing.T) {
 	if got.Get("page") != "2" || got.Get("page_size") != "5" {
 		t.Errorf("page/page_size not forwarded: %v", got)
 	}
-	if got.Get("api_key") != "sk-test-key" {
-		t.Errorf("api_key=%q want sk-test-key (scope to caller)", got.Get("api_key"))
+	sum := sha256.Sum256([]byte("sk-test-key"))
+	wantHash := hex.EncodeToString(sum[:])
+	if got.Get("api_key") != wantHash {
+		t.Errorf("api_key=%q want sha256 hex %q (scope to caller)", got.Get("api_key"), wantHash)
 	}
 	if got.Get("start_date") == "" || got.Get("end_date") == "" {
 		t.Errorf("start_date/end_date defaults not set: %v", got)
