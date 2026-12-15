@@ -191,12 +191,16 @@ func bearerKey(r *http.Request) string {
 // Bearer token. Returns the body, the gateway HTTP status, and a transport error
 // (nil for non-200 so the handler/UI can surface the gateway status, e.g. 403
 // when the virtual key is not allowed the route). The key is never persisted.
-func aigatewayGet(ctx context.Context, key, path string, query url.Values) (body []byte, status int, err error) {
+// aigatewayRequest issues a request to aigatewayBase+path with the user's key
+// (Bearer, omitted when key is empty) and the given HTTP method. Returns body,
+// HTTP status, and a transport error (non-200 is NOT an error so handlers can
+// surface the gateway status, e.g. 403/405). The key is never persisted.
+func aigatewayRequest(ctx context.Context, method, key, path string, query url.Values) (body []byte, status int, err error) {
 	u := aigatewayBase + path
 	if len(query) > 0 {
 		u += "?" + query.Encode()
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	req, err := http.NewRequestWithContext(ctx, method, u, nil)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -210,6 +214,10 @@ func aigatewayGet(ctx context.Context, key, path string, query url.Values) (body
 	defer resp.Body.Close()
 	body, _ = io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 	return body, resp.StatusCode, nil
+}
+
+func aigatewayGet(ctx context.Context, key, path string, query url.Values) (body []byte, status int, err error) {
+	return aigatewayRequest(ctx, http.MethodGet, key, path, query)
 }
 
 // writeRelayError writes the gateway response: the raw body on 200 (passthrough,
@@ -346,7 +354,19 @@ func (s *Server) handleAIGatewayProxy(w http.ResponseWriter, r *http.Request, pa
 
 // handleAIGatewayKeyHealth relays GET /key/health (health of the virtual key).
 func (s *Server) handleAIGatewayKeyHealth(w http.ResponseWriter, r *http.Request) {
-	s.handleAIGatewayProxy(w, r, "/key/health")
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", http.MethodGet)
+		writeErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	key := bearerKey(r)
+	if key == "" {
+		writeJSON(w, http.StatusOK, map[string]any{"configured": false})
+		return
+	}
+	// LiteLLM exposes /key/health as POST (GET returns 405).
+	body, status, err := aigatewayRequest(r.Context(), http.MethodPost, key, "/key/health", r.URL.Query())
+	writeRelayError(w, status, body, err)
 }
 
 // handleAIGatewaySpend relays GET /key/spend/report (spend report for the key).
@@ -357,7 +377,28 @@ func (s *Server) handleAIGatewaySpend(w http.ResponseWriter, r *http.Request) {
 // handleAIGatewayLogs relays GET /spend/logs (spend/request logs; forwards
 // start_date/end_date/key/page/limit from the client).
 func (s *Server) handleAIGatewayLogs(w http.ResponseWriter, r *http.Request) {
-	s.handleAIGatewayProxy(w, r, "/spend/logs")
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", http.MethodGet)
+		writeErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	key := bearerKey(r)
+	if key == "" {
+		writeJSON(w, http.StatusOK, map[string]any{"configured": false})
+		return
+	}
+	// LiteLLM /spend/logs (v1): filter by api_key + optional date window.
+	// v1 does NOT take limit/page (that is /spend/logs/v2). Do not forward those.
+	q := url.Values{}
+	q.Set("api_key", key)
+	if v := r.URL.Query().Get("start_date"); v != "" {
+		q.Set("start_date", v)
+	}
+	if v := r.URL.Query().Get("end_date"); v != "" {
+		q.Set("end_date", v)
+	}
+	body, status, err := aigatewayRequest(r.Context(), http.MethodGet, key, "/spend/logs", q)
+	writeRelayError(w, status, body, err)
 }
 
 // handleAIGatewayProxyHealth relays GET /health/readiness (proxy readiness; no

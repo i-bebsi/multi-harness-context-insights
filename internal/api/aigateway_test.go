@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -264,21 +266,21 @@ func TestHandleAIGatewayKeyInfoNoKeyAndKeySet(t *testing.T) {
 
 func TestHandleAIGatewayProxyPassthroughAnd403(t *testing.T) {
 	s := &Server{}
-	// health 200 passthrough
-	fakeAIGatewayRoute(t, "/key/health", `{"status":"ok"}`, http.StatusOK)
-	req := httptest.NewRequest(http.MethodGet, "/api/aigateway/health", nil)
+	// /key/spend/report (GET) 200 passthrough
+	fakeAIGatewayRoute(t, "/key/spend/report", `{"spend":0}`, http.StatusOK)
+	req := httptest.NewRequest(http.MethodGet, "/api/aigateway/spend", nil)
 	req.Header.Set("Authorization", "Bearer sk-test")
 	rec := httptest.NewRecorder()
-	s.handleAIGatewayKeyHealth(rec, req)
-	if rec.Code != http.StatusOK || rec.Body.String() != `{"status":"ok"}` {
-		t.Errorf("health 200: code=%d body=%q", rec.Code, rec.Body.String())
+	s.handleAIGatewaySpend(rec, req)
+	if rec.Code != http.StatusOK || rec.Body.String() != `{"spend":0}` {
+		t.Errorf("spend 200: code=%d body=%q", rec.Code, rec.Body.String())
 	}
-	// health 403 propagated (key not allowed the route)
-	fakeAIGatewayRoute(t, "/key/health", `{"detail":"forbidden"}`, http.StatusForbidden)
+	// /key/spend/report 403 propagated
+	fakeAIGatewayRoute(t, "/key/spend/report", `{"detail":"forbidden"}`, http.StatusForbidden)
 	rec2 := httptest.NewRecorder()
-	s.handleAIGatewayKeyHealth(rec2, req)
+	s.handleAIGatewaySpend(rec2, req)
 	if rec2.Code != http.StatusForbidden {
-		t.Errorf("health 403: code=%d want 403", rec2.Code)
+		t.Errorf("spend 403: code=%d want 403", rec2.Code)
 	}
 	var errBody map[string]string
 	if err := json.Unmarshal(rec2.Body.Bytes(), &errBody); err != nil {
@@ -291,11 +293,66 @@ func TestHandleAIGatewayProxyPassthroughAnd403(t *testing.T) {
 	if rec3.Code != http.StatusOK {
 		t.Errorf("spend no-key code=%d want 200", rec3.Code)
 	}
-	req4 := httptest.NewRequest(http.MethodGet, "/api/aigateway/logs?start_date=2026-12-01", nil)
+	req4 := httptest.NewRequest(http.MethodGet, "/api/aigateway/logs?limit=20&page=1", nil)
 	rec4 := httptest.NewRecorder()
 	s.handleAIGatewayLogs(rec4, req4)
 	if rec4.Code != http.StatusOK {
 		t.Errorf("logs no-key code=%d want 200", rec4.Code)
+	}
+}
+
+func TestHandleAIGatewayKeyHealthPost(t *testing.T) {
+	// LiteLLM exposes /key/health as POST (GET returns 405); the app GETs
+	// /api/aigateway/health and the backend forwards POST. Fake is path-based.
+	fakeAIGatewayRoute(t, "/key/health", `{"status":"ok"}`, http.StatusOK)
+	s := &Server{}
+	req := httptest.NewRequest(http.MethodGet, "/api/aigateway/health", nil)
+	req.Header.Set("Authorization", "Bearer sk-test")
+	rec := httptest.NewRecorder()
+	s.handleAIGatewayKeyHealth(rec, req)
+	if rec.Code != http.StatusOK || rec.Body.String() != `{"status":"ok"}` {
+		t.Errorf("keyhealth 200: code=%d body=%q", rec.Code, rec.Body.String())
+	}
+	fakeAIGatewayRoute(t, "/key/health", `{"detail":"forbidden"}`, http.StatusForbidden)
+	rec2 := httptest.NewRecorder()
+	s.handleAIGatewayKeyHealth(rec2, req)
+	if rec2.Code != http.StatusForbidden {
+		t.Errorf("keyhealth 403: code=%d want 403", rec2.Code)
+	}
+}
+
+func TestHandleAIGatewayLogsApiKeyNoLimitPage(t *testing.T) {
+	var got url.Values
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/spend/logs" {
+			http.NotFound(w, r)
+			return
+		}
+		got = r.URL.Query()
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`[{"model":"gpt-4o","cost":0.1,"total_tokens":100}]`))
+	}))
+	t.Cleanup(srv.Close)
+	old := aigatewayBase
+	aigatewayBase = srv.URL
+	t.Cleanup(func() { aigatewayBase = old })
+
+	s := &Server{}
+	req := httptest.NewRequest(http.MethodGet, "/api/aigateway/logs?limit=20&page=1", nil)
+	req.Header.Set("Authorization", "Bearer sk-test-key")
+	rec := httptest.NewRecorder()
+	s.handleAIGatewayLogs(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("logs code=%d want 200", rec.Code)
+	}
+	if got.Get("api_key") != "sk-test-key" {
+		t.Errorf("api_key=%q want sk-test-key", got.Get("api_key"))
+	}
+	if got.Get("limit") != "" || got.Get("page") != "" {
+		t.Errorf("limit/page forwarded to v1 /spend/logs: %v", got)
+	}
+	if !strings.Contains(rec.Body.String(), "gpt-4o") {
+		t.Errorf("body=%q", rec.Body.String())
 	}
 }
 
