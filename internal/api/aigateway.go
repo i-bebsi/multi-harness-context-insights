@@ -389,8 +389,8 @@ func (s *Server) handleAIGatewayLogs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// LiteLLM /spend/logs/v2 (paginated). v1 /spend/logs is deprecated and
-	// returns 500 for virtual keys. No api_key param: the Bearer key scopes the
-	// query to the caller's own logs (non-admins are scoped to their own key).
+	// returns 500 for virtual keys. Pass api_key=<caller> so the query is scoped
+	// to this key (without it the endpoint returns logs for all keys).
 	q := url.Values{}
 	page := r.URL.Query().Get("page")
 	if page == "" {
@@ -402,6 +402,7 @@ func (s *Server) handleAIGatewayLogs(w http.ResponseWriter, r *http.Request) {
 		pageSize = "20"
 	}
 	q.Set("page_size", pageSize)
+	q.Set("api_key", key)
 	if v := r.URL.Query().Get("start_date"); v != "" {
 		q.Set("start_date", v)
 	} else {
