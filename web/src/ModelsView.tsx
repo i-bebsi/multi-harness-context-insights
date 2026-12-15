@@ -34,7 +34,7 @@ const tsMs = (v: unknown): number | null => {
   const t = Date.parse(String(v))
   return Number.isNaN(t) ? null : t
 }
-const LOGS_PAGE_SIZE = 20
+const LOGS_PAGE_SIZE = 10
 const MODEL_ALIASES: Record<string, string> = {
   'deepseek-ai/DeepSeek-V4-Flash-0731': 'nvidia-dgx',
 }
@@ -372,7 +372,7 @@ export default function ModelsView() {
             <button
               className="btn-small"
               onClick={() => setLogsPage((p) => p + 1)}
-              disabled={logsLoading || (logsPages != null && logsPage >= logsPages) || (logsPages == null && logs.length < 20)}
+              disabled={logsLoading || (logsPages != null && logsPage >= logsPages) || (logsPages == null && logs.length < LOGS_PAGE_SIZE)}
             >
               Next
             </button>
@@ -440,11 +440,8 @@ export default function ModelsView() {
       </div>
 
       <p className="muted small pricing-hint">
-        Key info via <code>/key/info</code>; key health via <code>POST /key/health</code>; proxy readiness via{' '}
-        <code>/health/readiness</code> (no key); usage via <code>/key/info</code> (per-model budget usage); logs via{' '}
-        <code>/spend/logs</code> (v1, filtered by api_key). For paged logs use <code>/spend/logs/v2</code> (add to{' '}
-        <code>allowed_routes</code>). A key not allowed a route gets 403 — add it to <code>allowed_routes</code> (or use a{' '}
-        <code>proxy_admin</code> key).
+        Tokens: total token usage — <code>p</code> = prompt tokens, <code>c</code> = completion tokens
+        (contoh: <code>149,930 (p 148,646 / c 1,284)</code>).
       </p>
     </section>
   )
