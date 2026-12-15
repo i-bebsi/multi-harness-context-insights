@@ -54,6 +54,8 @@ func NewAPI(d *db.DB, reg *adapters.Registry, hub *watcher.Hub, p *pricing.Prici
 	mux.HandleFunc("/api/aigateway/spend", s.handleAIGatewaySpend)
 	mux.HandleFunc("/api/aigateway/logs", s.handleAIGatewayLogs)
 	mux.HandleFunc("/api/aigateway/proxyhealth", s.handleAIGatewayProxyHealth)
+	mux.HandleFunc("/api/aigateway/traces", s.handleAIGatewayTraces)
+	mux.HandleFunc("/api/aigateway/traces/", s.handleAIGatewayTraceSubtree)
 	mux.HandleFunc("/api/events", s.handleEvents)
 	mux.Handle("/", staticHandler())
 	return mux
