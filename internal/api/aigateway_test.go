@@ -298,3 +298,14 @@ func TestHandleAIGatewayProxyPassthroughAnd403(t *testing.T) {
 		t.Errorf("logs no-key code=%d want 200", rec4.Code)
 	}
 }
+
+func TestHandleAIGatewayProxyHealth(t *testing.T) {
+	fakeAIGatewayRoute(t, "/health/readiness", `{"status":"ok"}`, http.StatusOK)
+	s := &Server{}
+	req := httptest.NewRequest(http.MethodGet, "/api/aigateway/proxyhealth", nil)
+	rec := httptest.NewRecorder()
+	s.handleAIGatewayProxyHealth(rec, req)
+	if rec.Code != http.StatusOK || rec.Body.String() != `{"status":"ok"}` {
+		t.Errorf("proxyhealth: code=%d body=%q", rec.Code, rec.Body.String())
+	}
+}

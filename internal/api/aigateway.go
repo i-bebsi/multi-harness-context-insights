@@ -60,7 +60,9 @@ func aigatewayKeyInfo(ctx context.Context, key string) (spend float64, alias str
 	if err != nil {
 		return 0, "", 0, err
 	}
-	req.Header.Set("Authorization", "Bearer "+key)
+	if key != "" {
+		req.Header.Set("Authorization", "Bearer "+key)
+	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return 0, "", 0, err
@@ -146,7 +148,9 @@ func aigatewayModelsList(ctx context.Context, key string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Authorization", "Bearer "+key)
+	if key != "" {
+		req.Header.Set("Authorization", "Bearer "+key)
+	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return nil, err
@@ -196,7 +200,9 @@ func aigatewayGet(ctx context.Context, key, path string, query url.Values) (body
 	if err != nil {
 		return nil, 0, err
 	}
-	req.Header.Set("Authorization", "Bearer "+key)
+	if key != "" {
+		req.Header.Set("Authorization", "Bearer "+key)
+	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return nil, 0, err
@@ -352,4 +358,16 @@ func (s *Server) handleAIGatewaySpend(w http.ResponseWriter, r *http.Request) {
 // start_date/end_date/key/page/limit from the client).
 func (s *Server) handleAIGatewayLogs(w http.ResponseWriter, r *http.Request) {
 	s.handleAIGatewayProxy(w, r, "/spend/logs")
+}
+
+// handleAIGatewayProxyHealth relays GET /health/readiness (proxy readiness; no
+// auth required, so no key is sent). Surfaces "gateway/proxy up/down" in the UI.
+func (s *Server) handleAIGatewayProxyHealth(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", http.MethodGet)
+		writeErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	body, status, err := aigatewayGet(r.Context(), "", "/health/readiness", r.URL.Query())
+	writeRelayError(w, status, body, err)
 }
