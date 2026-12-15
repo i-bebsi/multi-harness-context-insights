@@ -1025,7 +1025,7 @@ tr:last-child td {
 
 .health-row { display: inline-flex; align-items: center; gap: 6px; }
 .models-row { display: flex; flex-direction: row; gap: 1rem; align-items: stretch; }
-.models-row > .panel:first-child { flex: 0 0 360px; min-width: 0; }
+.models-row > .panel:first-child { flex: 0 0 450px; min-width: 0; }
 .models-row > .panel:nth-child(2) { flex: 1 1 auto; min-width: 0; }
 .models-row > .panel:last-child { flex: 0 0 400px; }
 @media (max-width: 1100px) {
