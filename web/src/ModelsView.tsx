@@ -54,6 +54,8 @@ export default function ModelsView() {
 
   const [healthOk, setHealthOk] = useState<boolean | null>(null)
   const [healthError, setHealthError] = useState('')
+  const [proxyOk, setProxyOk] = useState<boolean | null>(null)
+  const [proxyError, setProxyError] = useState('')
 
   const [logs, setLogs] = useState<LogsRow[]>([])
   const [logsPage, setLogsPage] = useState(1)
@@ -73,6 +75,8 @@ export default function ModelsView() {
       setInfoLoading(false)
       setHealthOk(null)
       setHealthError('')
+      setProxyOk(null)
+      setProxyError('')
       setLogs([])
       setLogsError('')
       setLogsLoading(false)
@@ -167,6 +171,20 @@ export default function ModelsView() {
         if (!controller.signal.aborted) setLogsLoading(false)
       })
 
+    // proxy readiness (/health/readiness) relayed without a key
+    fetch('api/aigateway/proxyhealth', { signal: controller.signal })
+      .then((r) => {
+        if (!r.ok) throw new Error(`proxyhealth: HTTP ${r.status}`)
+        setProxyOk(true)
+        setProxyError('')
+      })
+      .catch((e: Error) => {
+        if (e.name !== 'AbortError') {
+          setProxyOk(false)
+          setProxyError(e.message)
+        }
+      })
+
     return () => controller.abort()
   }, [keyVer, logsPage])
 
@@ -183,12 +201,14 @@ export default function ModelsView() {
     info && info.max_budget > 0 ? (pct >= 0.9 ? 'budget-high' : pct >= 0.7 ? 'budget-mid' : 'budget-low') : ''
   const perModel = info?.model_max_budget_usage ? Object.entries(info.model_max_budget_usage) : []
   const healthText = healthOk === true ? 'healthy' : healthOk === false ? 'unavailable' : '—'
+  const proxyText = proxyOk === true ? 'proxy up' : proxyOk === false ? 'proxy down' : 'proxy …'
   const healthSub =
-    healthOk === false
+    (healthOk === false
       ? healthError.includes('403')
         ? 'key needs allowed_routes for /key/health'
         : healthError
-      : 'via /key/health'
+      : 'via /key/health') +
+    ` · ${proxyText}${proxyOk === false ? ` (${proxyError})` : ''}`
 
   if (!key) {
     return (
@@ -257,10 +277,11 @@ export default function ModelsView() {
         />
       </div>
 
-      {(infoError || healthError || modelsError) && (
+      {(infoError || healthError || proxyOk === false || modelsError) && (
         <div className="error-banner">
           {infoError && <div>Key info: {infoError}</div>}
           {healthError && <div>Key health: {healthError}</div>}
+          {proxyOk === false && <div>Proxy readiness: {proxyError}</div>}
           {modelsError && <div>Models: {modelsError}</div>}
         </div>
       )}
