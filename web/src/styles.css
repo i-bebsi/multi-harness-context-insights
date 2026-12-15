@@ -1026,12 +1026,38 @@ tr:last-child td {
 .health-row { display: inline-flex; align-items: center; gap: 6px; }
 .models-row { display: flex; flex-direction: row; gap: 1rem; align-items: stretch; }
 .models-row > .panel:first-child { flex: 1 1 auto; min-width: 0; }
-.models-row > .panel:nth-child(2) { flex: 0 0 270px; min-width: 0; }
+.models-row > .panel:nth-child(2) { flex: 0 0 300px; min-width: 0; }
 .models-row > .panel:last-child { flex: 0 0 400px; }
 @media (max-width: 900px) {
   .models-row { flex-direction: column; }
   .models-row > .panel:nth-child(2),
   .models-row > .panel:last-child { flex: 0 0 auto; width: 100%; }
+}
+/* Model Usage mini card: 2-col x 3-row tiles */
+.mu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+.mu-tile {
+  background: var(--panel-2);
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  padding: 0.45rem 0.55rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.mu-label {
+  font-size: 0.62rem;
+  color: var(--muted);
+}
+.mu-value {
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 .health-icon {
   background: none; border: none; cursor: pointer; padding: 0; line-height: 1;
