@@ -984,6 +984,21 @@ tr:last-child td {
   font-size: 0.7rem;
   color: var(--muted);
 }
+/* Loading spinner shown inside a Model Usage value cell while the full-log
+   rekap is still being aggregated. */
+.mu-spinner {
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  border: 2px solid var(--border-soft);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: mu-spin 0.8s linear infinite;
+  vertical-align: -0.15em;
+}
+@keyframes mu-spin {
+  to { transform: rotate(360deg); }
+}
 /* after the base .mu-grid rule so the override wins the cascade */
 @media (max-width: 680px) {
   .mu-grid {
@@ -998,7 +1013,6 @@ tr:last-child td {
 .health-icon svg { width: 1rem; height: 1rem; display: block; }
 .health-icon .ok { color: var(--good); }
 .health-icon .bad { color: var(--bad); }
-.health-icon .idle { color: var(--muted); }
 .health-icon:disabled { opacity: 0.5; cursor: default; }
 .modal .health-pre {
   margin: 4px 0 0;

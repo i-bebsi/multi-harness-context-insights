@@ -77,21 +77,6 @@ const IconX = ({ className }: IconProps) => (
     <path d="M18 6 6 18M6 6l12 12" />
   </svg>
 )
-const IconDash = ({ className }: IconProps) => (
-  <svg
-    className={className}
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.5"
-    strokeLinecap="round"
-    aria-hidden="true"
-  >
-    <path d="M5 12h14" />
-  </svg>
-)
 const fmtDateDMY = (ms: number) => {
   const d = new Date(ms)
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`
@@ -430,6 +415,9 @@ export default function ModelsView({
   
 
   const resetMs = info?.budget_reset_at ? tsMs(info.budget_reset_at) : null
+  // Model Usage value cells: show a spinner while the full-log rekap is still
+  // being aggregated, else a dash when there is no data (fetch failed/empty).
+  const rekapLoadingCell = rekapLoading ? <span className="mu-spinner" aria-label="Loading" title="Loading" /> : '—'
   const resetFmt =
     resetMs != null
       ? new Intl.DateTimeFormat('en-GB', {
@@ -599,7 +587,7 @@ export default function ModelsView({
                           disabled={checkingAll || !!modelChecking[m]}
                           title="Show detail"
                         >
-                          {hr ? (hr.ok ? <IconCheck className="ok" /> : <IconX className="bad" />) : <IconDash className="idle" />}
+                          {hr ? (hr.ok ? <IconCheck className="ok" /> : <IconX className="bad" />) : null}
                         </button>
                       </span>
                     </td>
@@ -637,44 +625,44 @@ export default function ModelsView({
         <div className="mu-grid">
           <div className="mu-tile">
             <span className="mu-label">Most-used model</span>
-            <span className="mu-value mono">{rekap ? displayModel(rekap.topModel) : '—'}</span>
+            <span className="mu-value mono">{rekap ? displayModel(rekap.topModel) : rekapLoadingCell}</span>
             {rekap && <span className="mu-sub">most requests</span>}
           </div>
           <div className="mu-tile">
             <span className="mu-label">Avg tokens/request</span>
-            <span className="mu-value">{rekap ? fmtInt(Math.round(rekap.avgTokensPerRequest)) : '—'}</span>
+            <span className="mu-value">{rekap ? fmtInt(Math.round(rekap.avgTokensPerRequest)) : rekapLoadingCell}</span>
             {rekap && <span className="mu-sub">average usage</span>}
           </div>
           <div className="mu-tile">
             <span className="mu-label">Top model by tokens</span>
-            <span className="mu-value mono">{rekap ? displayModel(rekap.topModelByTokens) : '—'}</span>
+            <span className="mu-value mono">{rekap ? displayModel(rekap.topModelByTokens) : rekapLoadingCell}</span>
             {rekap && <span className="mu-sub">most tokens</span>}
           </div>
           <div className="mu-tile">
             <span className="mu-label">Total tokens</span>
-            <span className="mu-value">{rekap ? fmtInt(rekap.totalTokens) : '—'}</span>
+            <span className="mu-value">{rekap ? fmtInt(rekap.totalTokens) : rekapLoadingCell}</span>
             {rekap && <span className="mu-sub">{fmtInt(rekap.requests)} requests</span>}
           </div>
           <div className="mu-tile">
             <span className="mu-label">Top model by spend</span>
-            <span className="mu-value mono">{rekap ? displayModel(rekap.topModelBySpend) : '—'}</span>
+            <span className="mu-value mono">{rekap ? displayModel(rekap.topModelBySpend) : rekapLoadingCell}</span>
             {rekap && <span className="mu-sub">{fmtCost2(rekap.topModelBySpendSpend)} spend</span>}
           </div>
           <div className="mu-tile">
             <span className="mu-label">Total spend</span>
-            <span className="mu-value">{rekap ? fmtCost(rekap.totalSpend) : '—'}</span>
+            <span className="mu-value">{rekap ? fmtCost(rekap.totalSpend) : rekapLoadingCell}</span>
             {rekap && <span className="mu-sub">avg {fmtCost(rekap.avgSpendPerRequest)}/request</span>}
           </div>
           <div className="mu-tile">
             <span className="mu-label">Prompt vs completion tokens</span>
             <span className="mu-value">
-              {rekap ? `${fmtInt(rekap.totalPromptTok)} / ${fmtInt(rekap.totalCompletionTok)}` : '—'}
+              {rekap ? `${fmtInt(rekap.totalPromptTok)} / ${fmtInt(rekap.totalCompletionTok)}` : rekapLoadingCell}
             </span>
             {rekap && <span className="mu-sub">prompt / completion tokens</span>}
           </div>
           <div className="mu-tile">
             <span className="mu-label">Model count</span>
-            <span className="mu-value">{rekap ? fmtInt(rekap.byModel.length) : '—'}</span>
+            <span className="mu-value">{rekap ? fmtInt(rekap.byModel.length) : rekapLoadingCell}</span>
             {rekap && <span className="mu-sub">{fmtInt(rekap.requests)} total requests</span>}
           </div>
         </div>
