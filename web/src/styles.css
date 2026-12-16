@@ -837,6 +837,11 @@ tr:last-child td {
   font-size: 0.98rem;
   color: var(--text);
 }
+.info-section h3 {
+  margin: 10px 0 4px;
+  font-size: 0.92rem;
+  color: var(--text);
+}
 .info-desc {
   margin: 0 0 8px;
   color: var(--muted);

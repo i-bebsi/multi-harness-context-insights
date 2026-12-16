@@ -6,17 +6,17 @@ Local-first observability untuk AI coding agent (Hermes, OpenCode, Claude Code, 
 
 Dashboard membaca data dari harness secara **read-only** dan menyajikan visibilitas pemakaian AI. Data tidak pernah diubah/ditulis;
 
-- **Akses server:** buka `http://10.30.101.69:9120/` di browser.
-- **Akses lokal:** buka `http://127.0.0.1:9120/` di browser.
-- **Deploy docker:** lihat README → "Deployment (Docker)" — cukup satu URL, tanpa clone.
-- **Download macOS:** [Unduh aplikasi macOS](/public/HarnessInsights-macos.dmg).
+### Akses server
+Cukup akses server, pastikan terhubung VPN (bila server di jaringan/VLAN atau diakses dari luar LAN). Buka `http://10.30.101.69:9120/` di browser (ganti IP sesuai server). Pastikan proses server berjalan dan port 9120 terbuka.
 
-Catatan macOS: app dari .dmg belum ditandatangani/notarisasi, jadi saat pertama
-dibuka bisa muncul "… is damaged and can't be opened" (Gatekeeper). Kalau begitu,
-pindahkan app ke `/Applications`, lalu di Terminal jalankan:
-`xattr -dr com.apple.quarantine "/Applications/Harness Insights.app"`, lalu buka
-lagi. (Alternatif: klik kanan → Open, atau System Settings → Privacy & Security
-→ Open Anyway.)
+### Akses lokal
+Perlu clone project dulu, kemudian jalankan, lalu akses. Di mesin kamu: clone repo, jalankan (`./run.sh` atau `make run`), lalu buka `http://127.0.0.1:9120/` di browser. Cocok untuk pengembangan/pengujian di mesin sendiri.
+
+### Deploy docker
+Clone project dulu, lalu jalankan `docker compose up` (ikuti README → "Deployment (Docker)"), lalu akses `http://localhost:9120/` (atau IP host) di browser. Cukup satu URL, tanpa clone manual saat runtime — dependency dikontainerisasi.
+
+### Download macOS
+Download aplikasi macOS ([Unduh aplikasi macOS](/public/HarnessInsights-macos.dmg)), lalu jalankan. Catatan: app .dmg belum ditandatangani/notarisasi, jadi saat pertama dibuka bisa muncul "… is damaged and can't be opened" (Gatekeeper). Kalau begitu, pindahkan app ke `/Applications`, lalu di Terminal jalankan `xattr -dr com.apple.quarantine "/Applications/Harness Insights.app"`, lalu buka lagi. (Alternatif: klik kanan → Open, atau System Settings → Privacy & Security → Open Anyway.)
 
 ## Cara menginputkan API key
 

@@ -62,6 +62,8 @@ function renderBlock(b: Block, key: number, version?: string | null): ReactNode 
           </table>
         </div>
       )
+    case 'h3':
+      return <h3 className="info-subhead" key={key}>{renderInline(b.text, version)}</h3>
   }
 }
 

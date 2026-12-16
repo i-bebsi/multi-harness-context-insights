@@ -145,6 +145,13 @@ export function parseMd(md) {
       const footer = parseInline(footerLines.join(' ').trim())
       return { title, intro, sections, footer }
     }
+    if (line.startsWith('### ')) {
+      flushBuf()
+      current.blocks.push({ kind: 'h3', text: parseInline(line.slice(4).trim()) })
+      buf = []
+      idx++
+      continue
+    }
     if (line.startsWith('## ')) {
       flushBuf()
       current = { heading: line.slice(3).trim(), blocks: [] }
@@ -174,6 +181,7 @@ export type Block =
   | { kind: 'p'; inlines: Rich }
   | { kind: 'ul' | 'ol'; items: Rich[] }
   | { kind: 'table'; rows: { term: Rich; desc: Rich }[] }
+  | { kind: 'h3'; text: Rich }
 export type Section = { heading: string; blocks: Block[] }
 export type InfoContent = { title: string; intro: Rich; sections: Section[]; footer: Rich }
 export const infoContent = ${JSON.stringify(parsed, null, 2)} as unknown as InfoContent

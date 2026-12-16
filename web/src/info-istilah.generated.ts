@@ -5,6 +5,7 @@ export type Block =
   | { kind: 'p'; inlines: Rich }
   | { kind: 'ul' | 'ol'; items: Rich[] }
   | { kind: 'table'; rows: { term: Rich; desc: Rich }[] }
+  | { kind: 'h3'; text: Rich }
 export type Section = { heading: string; blocks: Block[] }
 export type InfoContent = { title: string; intro: Rich; sections: Section[]; footer: Rich }
 export const infoContent = {
@@ -37,73 +38,12 @@ export const infoContent = {
           ]
         },
         {
-          "kind": "ul",
-          "items": [
-            [
-              {
-                "t": "b",
-                "v": "Akses server:"
-              },
-              {
-                "t": "text",
-                "v": " buka "
-              },
-              {
-                "t": "code",
-                "v": "http://10.30.101.69:9120/"
-              },
-              {
-                "t": "text",
-                "v": " di browser."
-              }
-            ],
-            [
-              {
-                "t": "b",
-                "v": "Akses lokal:"
-              },
-              {
-                "t": "text",
-                "v": " buka "
-              },
-              {
-                "t": "code",
-                "v": "http://127.0.0.1:9120/"
-              },
-              {
-                "t": "text",
-                "v": " di browser."
-              }
-            ],
-            [
-              {
-                "t": "b",
-                "v": "Deploy docker:"
-              },
-              {
-                "t": "text",
-                "v": " lihat README → \"Deployment (Docker)\" — cukup satu URL, tanpa clone."
-              }
-            ],
-            [
-              {
-                "t": "b",
-                "v": "Download macOS:"
-              },
-              {
-                "t": "text",
-                "v": " "
-              },
-              {
-                "t": "link",
-                "v": "Unduh aplikasi macOS",
-                "href": "/public/HarnessInsights-macos.dmg"
-              },
-              {
-                "t": "text",
-                "v": "."
-              }
-            ]
+          "kind": "h3",
+          "text": [
+            {
+              "t": "text",
+              "v": "Akses server"
+            }
           ]
         },
         {
@@ -111,7 +51,118 @@ export const infoContent = {
           "inlines": [
             {
               "t": "text",
-              "v": "Catatan macOS: app dari .dmg belum ditandatangani/notarisasi, jadi saat pertama dibuka bisa muncul \"… is damaged and can't be opened\" (Gatekeeper). Kalau begitu, pindahkan app ke "
+              "v": "Cukup akses server, pastikan terhubung VPN (bila server di jaringan/VLAN atau diakses dari luar LAN). Buka "
+            },
+            {
+              "t": "code",
+              "v": "http://10.30.101.69:9120/"
+            },
+            {
+              "t": "text",
+              "v": " di browser (ganti IP sesuai server). Pastikan proses server berjalan dan port 9120 terbuka."
+            }
+          ]
+        },
+        {
+          "kind": "h3",
+          "text": [
+            {
+              "t": "text",
+              "v": "Akses lokal"
+            }
+          ]
+        },
+        {
+          "kind": "p",
+          "inlines": [
+            {
+              "t": "text",
+              "v": "Perlu clone project dulu, kemudian jalankan, lalu akses. Di mesin kamu: clone repo, jalankan ("
+            },
+            {
+              "t": "code",
+              "v": "./run.sh"
+            },
+            {
+              "t": "text",
+              "v": " atau "
+            },
+            {
+              "t": "code",
+              "v": "make run"
+            },
+            {
+              "t": "text",
+              "v": "), lalu buka "
+            },
+            {
+              "t": "code",
+              "v": "http://127.0.0.1:9120/"
+            },
+            {
+              "t": "text",
+              "v": " di browser. Cocok untuk pengembangan/pengujian di mesin sendiri."
+            }
+          ]
+        },
+        {
+          "kind": "h3",
+          "text": [
+            {
+              "t": "text",
+              "v": "Deploy docker"
+            }
+          ]
+        },
+        {
+          "kind": "p",
+          "inlines": [
+            {
+              "t": "text",
+              "v": "Clone project dulu, lalu jalankan "
+            },
+            {
+              "t": "code",
+              "v": "docker compose up"
+            },
+            {
+              "t": "text",
+              "v": " (ikuti README → \"Deployment (Docker)\"), lalu akses "
+            },
+            {
+              "t": "code",
+              "v": "http://localhost:9120/"
+            },
+            {
+              "t": "text",
+              "v": " (atau IP host) di browser. Cukup satu URL, tanpa clone manual saat runtime — dependency dikontainerisasi."
+            }
+          ]
+        },
+        {
+          "kind": "h3",
+          "text": [
+            {
+              "t": "text",
+              "v": "Download macOS"
+            }
+          ]
+        },
+        {
+          "kind": "p",
+          "inlines": [
+            {
+              "t": "text",
+              "v": "Download aplikasi macOS ("
+            },
+            {
+              "t": "link",
+              "v": "Unduh aplikasi macOS",
+              "href": "/public/HarnessInsights-macos.dmg"
+            },
+            {
+              "t": "text",
+              "v": "), lalu jalankan. Catatan: app .dmg belum ditandatangani/notarisasi, jadi saat pertama dibuka bisa muncul \"… is damaged and can't be opened\" (Gatekeeper). Kalau begitu, pindahkan app ke "
             },
             {
               "t": "code",
@@ -119,7 +170,7 @@ export const infoContent = {
             },
             {
               "t": "text",
-              "v": ", lalu di Terminal jalankan: "
+              "v": ", lalu di Terminal jalankan "
             },
             {
               "t": "code",

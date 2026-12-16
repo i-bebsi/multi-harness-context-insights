@@ -86,6 +86,46 @@ test('parseMd: title/intro/sections/footer + prose, lists and tables', () => {
   assert.deepEqual(c.footer, [{ t: 'text', v: 'Footer text.' }])
 })
 
+test('parseMd: ### subsection becomes an h3 block inside the current section', () => {
+  const md = [
+    '# Doc',
+    '',
+    'Intro.',
+    '',
+    '## Section A',
+    '',
+    'Lead paragraph.',
+    '',
+    '### Subsection 1',
+    'Body for subsection 1.',
+    '',
+    '### Subsection 2',
+    'Body for subsection 2.',
+    '',
+    '## Section B',
+    '',
+    'Other section.',
+    '',
+    '%%FOOTER%%',
+    'Footer.',
+  ].join('\n')
+  const c = parseMd(md)
+  assert.equal(c.sections.length, 2)
+  const a = c.sections[0]
+  assert.equal(a.heading, 'Section A')
+  assert.equal(a.blocks.length, 5) // lead p, h3 sub1, p body1, h3 sub2, p body2
+  assert.equal(a.blocks[0].kind, 'p')
+  assert.equal(a.blocks[1].kind, 'h3')
+  assert.equal(a.blocks[1].text[0].v, 'Subsection 1')
+  assert.equal(a.blocks[2].kind, 'p')
+  assert.equal(a.blocks[2].inlines[0].v, 'Body for subsection 1.')
+  assert.equal(a.blocks[3].kind, 'h3')
+  assert.equal(a.blocks[3].text[0].v, 'Subsection 2')
+  assert.equal(a.blocks[4].kind, 'p')
+  assert.equal(a.blocks[4].inlines[0].v, 'Body for subsection 2.')
+  assert.equal(c.sections[1].blocks[0].kind, 'p')
+})
+
 test('parseMd: real info-istilah.md yields 10 sections / 51 table rows / footer', () => {
   const c = parseMd(realMd)
   assert.equal(c.title, 'Harness Insights — Info & Istilah')
@@ -103,4 +143,13 @@ test('parseMd: real info-istilah.md yields 10 sections / 51 table rows / footer'
   const headings = c.sections.map((s) => s.heading)
   assert.ok(headings.includes('Konsep dasar'))
   assert.ok(headings.includes('FAQ singkat'))
+  // "Cara mengakses" is divided into 4 ### subsections (h3 blocks).
+  const cara = c.sections.find((s) => s.heading === 'Cara mengakses')
+  assert.ok(cara, 'Cara mengakses section exists')
+  const h3s = cara.blocks.filter((b) => b.kind === 'h3')
+  assert.equal(h3s.length, 4)
+  assert.deepEqual(
+    h3s.map((h) => h.text[0].v),
+    ['Akses server', 'Akses lokal', 'Deploy docker', 'Download macOS'],
+  )
 })
