@@ -224,7 +224,8 @@ is fine; defaults are used. An explicitly passed missing config is an error.
   "debounce_ms": 500,
   "hermes": { "path": "", "enabled": true },
   "opencode": { "path": "", "enabled": true },
-  "claude": { "path": "", "enabled": true }
+  "claude": { "path": "", "enabled": true },
+  "deepseek": { "path": "", "enabled": true }
 }
 ```
 
@@ -237,6 +238,9 @@ is fine; defaults are used. An explicitly passed missing config is an error.
   `profiles/*`; OpenCode checks `opencode.db`). Empty means auto-detect.
 - `claude.path`: a projects directory (scanned recursively for `.jsonl`), or a
   single `.jsonl` file. Empty means auto-detect.
+- `deepseek.path`: a directory of DeepSeek session files (zstd-compressed
+  `session.v4.jsonl` under `sessions/`), or a single file. Empty means
+  auto-detect (`$DSH_HOME/sessions`, default `~/.dsh/sessions`).
 
 Environment overrides (useful for services/systemd):
 
@@ -248,6 +252,7 @@ export AGENT_CONTEXT_INSIGHTS_PRICING="$HOME/.agent-context-insights/pricing.jso
 export AGENT_CONTEXT_INSIGHTS_HERMES_PATH="$HOME/.hermes/state.db"
 export AGENT_CONTEXT_INSIGHTS_OPENCODE_PATH="$HOME/.local/share/opencode/opencode.db"
 export AGENT_CONTEXT_INSIGHTS_CLAUDE_PATH="$HOME/.claude/projects"
+export AGENT_CONTEXT_INSIGHTS_DEEPSEEK_PATH="$HOME/.dsh/sessions"
 export AGENT_CONTEXT_INSIGHTS_DEBOUNCE_MS=500
 ```
 
@@ -292,11 +297,19 @@ wins (`cost_source: harness`); otherwise the calculated value is
 
 ## 4. Using the dashboard
 
+### Info & istilah
+
+The info button in the header opens the **Info & Istilah** modal — a
+feature/terminology reference (access, API key, KPI cards, concepts, the Models
+and Pricing tabs, and a short FAQ). Its content is generated at build time from
+`docs/info-istilah.md`; the longer glossary lives in
+`docs/istilah-dan-definisi.md`, and this manual is the end-to-end guide.
+
 ### Filters
 
 - **Time range**: Today, Last 7 days, Last 30 days, All, or Custom (two date
   inputs). The default is Today.
-- **Harness**: All, Hermes, OpenCode, Claude Code.
+- **Harness**: All, Hermes, OpenCode, Claude Code, DeepSeek.
 - **Project**: populated from the current range; choose All or one project.
 - **Search**: title, project, external session id or model (substring).
 
@@ -325,20 +338,23 @@ dims until the fresh data arrives; background live-refreshes do not trigger it.
 - **Token Stats donut** uses the real token taxonomy collected from the
   harnesses — Input (system·user·context), Output (answers), Reasoning, Cache
   read and Cache write — not estimated message-level attribution.
-- **Timing Stats donut** has two real segments: *Tool runs* (summed
-  `tool_result` durations, guarded against invalid values) and *Model & other*
-  (session lifetime minus tool runs — this includes model time plus any gaps
-  the harnesses do not report separately, such as reasoning latency or TTFT).
-  If no lifetime data exists it shows "n/a".
+- **Timing Stats donut** breaks tool-run time down by tool category (bash, file
+  read/edit/write, search/grep/glob, skill, compress, todo, other) from the
+  per-category `tool_result` durations (guarded against invalid values), plus a
+  *Model & other* residual (session lifetime minus tool runs — this includes
+  model time plus any gaps the harnesses do not report separately, such as
+  reasoning latency or TTFT). If no lifetime data exists it shows "n/a".
 - **Panels**: By Project, Skill Loaded, Tool Calls and Command Executions
   ranked lists (skill loads are excluded from the command list — they are not
-  shell commands).
+  shell commands). Each ranked list paginates 7 rows per page and shows the
+  pager only when there are more than 7 rows.
 - **Skill Loaded**: skills invoked through their harness skill tools (Hermes
   `skill_view`, Claude Code `Skill`), with load counts and session counts per
   skill.
 - **Recent sessions**: the six most recently updated sessions as cards —
   harness badge, project, title, last-message preview, turns/steps, tokens,
-  cost, tool/command counts and model.
+  cost, tool/command counts and model. Card titles are truncated to ~33
+  characters with an ellipsis; hover or focus a title for the full text.
 - **Harness & Paths**: merges the per-harness read-only source paths with
   their usage in the selected range (sessions, tokens and cost). A missing
   harness simply has no usage line and does not fail the dashboard.
@@ -351,6 +367,35 @@ fill their cards' heights.
 Schema version 2: on the first start after upgrading, existing ingest cursors
 are dropped once and every source is re-parsed (idempotent) so past skill
 invocations are backfilled into the new events.
+
+### Models tab
+
+The **Models** tab (available once an AIGateway API key is saved) shows three
+cards — **Models**, **Model Usage** and **Key info** — followed by **Spend
+logs** and the **Pricing** table. If AIGateway is unreachable, a single generic
+banner appears above the tab (technical HTTP/host details are not shown in UI).
+
+- **Models**: the models reachable with the key (AIGateway `/v1/models,
+  OpenAI-compatible`). Each row has a health check rendered as an SVG icon —
+  a tick (healthy), a cross (failed), or a dash/not-yet-checked state — and
+  clicking it opens that model's detail JSON. **Check all** probes every model
+  and summarizes "X/Y healthy"; while probing the button reads "Checking…".
+  The list is paginated, 7 models per page.
+- **Model Usage**: a mini recap of ALL spend-log history (2 columns × 4 rows:
+  most-used model, avg tokens/request, top model by tokens, total tokens, top
+  model by spend, total spend, prompt vs completion tokens, model count), each
+  tile with a small caption; a footer shows "N requests · all logs ·
+  dd/mm/yyyy → dd/mm/yyyy". While loading it shows "Loading…" and "—" tiles.
+- **Key info**: key alias, cumulative spend (4 decimals), max budget,
+  budget-used percent with a color bar (green <70%, amber 70–90%, red ≥90%),
+  remaining, and the budget reset in WIB with "(in Xd Xh)" / "(past)".
+- **Spend logs**: per-request log, 10 rows/page (Prev/Next): No., Time, Model,
+  Tokens, Spend, Duration, Call type, Request ID. Tokens show "total
+  (p prompt / c completion)". It has a model filter and a date-range filter
+  (which also affect Model Usage), and only logs for the calling key.
+  Pagination sits bottom-right; filters sit top-right (unlabeled).
+- **Pricing**: the price table. **Download/Upload CSV** buttons appear only for
+  the "pricing manager" key alias (validated server-side by hash, not in browser).
 
 ### Sessions
 
@@ -410,6 +455,7 @@ VPN instead of exposing the port.
 | Hermes | `~/.hermes/state.db`, `~/.hermes/profiles/*/state.db`, `$HERMES_HOME` | same with `~/`, `$HERMES_HOME` | `%LOCALAPPDATA%\hermes\state.db`, profiles |
 | OpenCode | `$XDG_DATA_HOME/opencode/opencode.db` or `~/.local/share/opencode/opencode.db` | `~/Library/Application Support/opencode/opencode.db` (also XDG) | `%USERPROFILE%\.local\share\opencode\opencode.db` |
 | Claude Code | `~/.claude/projects/**/*.jsonl` or `$CLAUDE_CONFIG_DIR/projects` | same | `%USERPROFILE%\.claude\projects\**\*.jsonl` |
+| DeepSeek | `$DSH_HOME/sessions` (default `~/.dsh/sessions`), `session.v4.jsonl.zstd` | same with `~/`, `$DSH_HOME` | `%USERPROFILE%\.dsh\sessions` (or `%DSH_HOME%\sessions`) |
 
 App data: `~/.agent-context-insights/insights.db` and `pricing.json` (or the
 paths configured above).
@@ -425,7 +471,11 @@ a source is a bug; tests hash sources before/after.
 - Check the path in Harness status. For Hermes, the file is `state.db` (or a
   directory containing it, including `profiles/`). For OpenCode, it is
   `opencode.db`. For Claude, point `claude.path` at the projects directory
-  containing the per-project folders of `.jsonl` files.
+  containing the per-project folders of `.jsonl` files. For DeepSeek, the source
+  is `$DSH_HOME/sessions` (default `~/.dsh/sessions`) of zstd
+  `session.v4.jsonl` files; set `deepseek.path` or
+  `AGENT_CONTEXT_INSIGHTS_DEEPSEEK_PATH` if it lives elsewhere. A harness shows
+  "not found" when its path has no sessions.
 - Set the path in `config.json` or the matching `AGENT_CONTEXT_INSIGHTS_*_PATH`
   env var, then restart.
 - Run `--once` and read the summary/logs. `not found` is expected when the
