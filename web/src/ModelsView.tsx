@@ -36,10 +36,62 @@ const tsMs = (v: unknown): number | null => {
   return Number.isNaN(t) ? null : t
 }
 const LOGS_PAGE_SIZE = 10
+const MODELS_PAGE_SIZE = 7
 const MODEL_ALIASES: Record<string, string> = {
   'deepseek-ai/DeepSeek-V4-Flash-0731': 'nvidia-dgx',
 }
 const displayModel = (m: string) => MODEL_ALIASES[m] ?? m
+
+// Health status icons: ✓ (ok), ✗ (bad) and the default/not-yet-checked state
+// are rendered as proper SVG icons instead of text glyphs.
+type IconProps = { className?: string }
+const IconCheck = ({ className }: IconProps) => (
+  <svg
+    className={className}
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M20 6 9 17l-5-5" />
+  </svg>
+)
+const IconX = ({ className }: IconProps) => (
+  <svg
+    className={className}
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M18 6 6 18M6 6l12 12" />
+  </svg>
+)
+const IconDash = ({ className }: IconProps) => (
+  <svg
+    className={className}
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.5"
+    strokeLinecap="round"
+    aria-hidden="true"
+  >
+    <path d="M5 12h14" />
+  </svg>
+)
 const fmtDateDMY = (ms: number) => {
   const d = new Date(ms)
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`
@@ -165,6 +217,7 @@ export default function ModelsView({
   const [models, setModels] = useState<string[] | null>(null)
   const [modelsLoading, setModelsLoading] = useState(false)
   const [modelsError, setModelsError] = useState('')
+  const [modelsPage, setModelsPage] = useState(1)
 
   const [info, setInfo] = useState<KeyInfoFull | null>(null)
   const [infoError, setInfoError] = useState('')
@@ -352,6 +405,11 @@ export default function ModelsView({
     return () => controller.abort()
   }, [keyVer])
 
+  // Reset Models pagination whenever the model list changes (new key / refresh).
+  useEffect(() => {
+    setModelsPage(1)
+  }, [models])
+
   function saveKey() {
     const v = keyInput.trim()
     if (v) localStorage.setItem('aci-aigateway-key', v)
@@ -364,6 +422,11 @@ export default function ModelsView({
   const budgetLevel =
     info && info.max_budget > 0 ? (pct >= 0.9 ? 'budget-high' : pct >= 0.7 ? 'budget-mid' : 'budget-low') : ''
   const perModel = info?.model_max_budget_usage ? Object.entries(info.model_max_budget_usage) : []
+
+  const modelsTotal = models?.length ?? 0
+  const modelsPages = Math.max(1, Math.ceil(modelsTotal / MODELS_PAGE_SIZE))
+  const pageStart = (modelsPage - 1) * MODELS_PAGE_SIZE
+  const pageModels = (models ?? []).slice(pageStart, pageStart + MODELS_PAGE_SIZE)
   
 
   const resetMs = info?.budget_reset_at ? tsMs(info.budget_reset_at) : null
@@ -513,11 +576,11 @@ export default function ModelsView({
               </tr>
             </thead>
             <tbody>
-              {(models ?? []).map((m, i) => {
+              {pageModels.map((m, i) => {
                 const hr = modelHealth[m]
                 return (
                   <tr key={m}>
-                    <td className="idx">{i + 1}</td>
+                    <td className="idx">{pageStart + i + 1}</td>
                     <td>
                       <code>{displayModel(m)}</code>
                     </td>
@@ -536,7 +599,7 @@ export default function ModelsView({
                           disabled={checkingAll || !!modelChecking[m]}
                           title="Show detail"
                         >
-                          {hr ? (hr.ok ? '✓' : '✗') : '—'}
+                          {hr ? (hr.ok ? <IconCheck className="ok" /> : <IconX className="bad" />) : <IconDash className="idle" />}
                         </button>
                       </span>
                     </td>
@@ -545,6 +608,25 @@ export default function ModelsView({
               })}
             </tbody>
           </table>
+        </div>
+        <div className="models-pager">
+          <button
+            className="btn-small"
+            onClick={() => setModelsPage((p) => Math.max(1, p - 1))}
+            disabled={modelsPage <= 1}
+          >
+            Prev
+          </button>
+          <span className="muted small">
+            page {Math.min(modelsPage, modelsPages)}/{modelsPages}
+          </span>
+          <button
+            className="btn-small"
+            onClick={() => setModelsPage((p) => Math.min(modelsPages, p + 1))}
+            disabled={modelsPage >= modelsPages}
+          >
+            Next
+          </button>
         </div>
       </div>
       <div className="panel" style={{ marginTop: '0' }}>

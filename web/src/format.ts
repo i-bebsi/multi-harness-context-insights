@@ -60,6 +60,7 @@ export const HARNESS_LABEL: Record<string, string> = {
   hermes: 'Hermes',
   opencode: 'OpenCode',
   'claude-code': 'Claude Code',
+  deepseek: 'DeepSeek',
 }
 
 // Session is one row of the unified_sessions table as served by the API.

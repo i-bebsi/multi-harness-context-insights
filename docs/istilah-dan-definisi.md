@@ -15,7 +15,7 @@ selisih antara dokumen dan tampilan, yang benar adalah tampilan + kode.
 
 | Istilah | Arti awam | Arti teknis / di kode |
 | --- | --- | --- |
-| **Harness** | "Peralatan/sarung kerja" — sebuah AI coding agent yang memakai AI untuk mengerjakan tugas di terminal. Dashboard ini memantau 3 harness: **Hermes**, **OpenCode**, **Claude Code**. | Kategori sumber data. Disimpan di kolom `harness` tabel `unified_sessions` / `unified_events`. |
+| **Harness** | "Peralatan/sarung kerja" — sebuah AI coding agent yang memakai AI untuk mengerjakan tugas di terminal. Dashboard ini memantau 4 harness: **Hermes**, **OpenCode**, **Claude Code**, **DeepSeek** (DeepSeek Harness / `dsh`). | Kategori sumber data. Disimpan di kolom `harness` tabel `unified_sessions` / `unified_events`. |
 | **Session** | Satu "percakapan/layanan" AI yang dibuka user dengan sebuah harness. Contoh: "Baca plan lalu jalankan". | Satu baris `unified_sessions`; punya `started_at`, `updated_at`, `total_tokens`, dst. |
 | **Event** | Satu kejadian kecil di dalam session (mis. memanggil tool, menjalankan perintah, hasil tool). | Satu baris `unified_events`; punya `event_type` (`tool_call`, dsb.). |
 | **Turn** | Satu putaran pemberian instruksi dari user + jawaban AI ("giliran bicara"). | Kolom `turns_count` per session. |
@@ -43,7 +43,7 @@ harness dianggap 0 (tidak dibuat-buat):
 | Filter | Arti |
 | --- | --- |
 | **Range/Time range** | Rentang waktu data: `Today` (hari ini, sejak 00:00), `7 days`, `30 days`, `All` (semua), `Custom` (pilih tanggal). Default = `Today`. |
-| **Harness** | Pilih `All`, `Hermes`, `OpenCode`, atau `Claude Code`. |
+| **Harness** | Pilih `All`, `Hermes`, `OpenCode`, `Claude Code`, atau `DeepSeek`. |
 | **Project** | Pilih satu project (diisi otomatis dari data range aktif) atau All projects. |
 | **Search** | Cari berdasarkan judul/title, project, external session id, atau model. |
 

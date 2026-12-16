@@ -42,7 +42,7 @@ const tokenRows: DefRow[] = [
 ]
 
 const conceptRows: DefRow[] = [
-  { t: 'Harness', d: 'AI coding agent di terminal yang dipantau: Hermes, OpenCode, Claude Code.' },
+  { t: 'Harness', d: 'AI coding agent di terminal yang dipantau: Hermes, OpenCode, Claude Code, DeepSeek.' },
   { t: 'Session', d: 'Satu percakapan/layanan AI antara user dan harness.' },
   { t: 'Event', d: 'Satu kejadian di dalam session (memanggil tool, menjalankan perintah, hasil tool).' },
   { t: 'Turn', d: 'Satu putaran instruksi user + jawaban AI.' },
@@ -121,7 +121,7 @@ export default function InfoModal({ onClose }: { onClose: () => void }) {
           <div>
             <h3>Harness Insights — Info &amp; Istilah</h3>
             <p className="muted small">
-              Local-first observability untuk AI coding agent (Hermes, OpenCode, Claude Code).
+              Local-first observability untuk AI coding agent (Hermes, OpenCode, Claude Code, DeepSeek).
               Ringkasan fitur, cara pakai, dan kamus istilah.
               {version && <> · Versi <code>{version}</code></>}
             </p>
