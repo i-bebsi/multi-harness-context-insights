@@ -832,29 +832,31 @@ export default function ModelsView({
             </table>
           </div>
         )}
-        {logs.length > 0 && (
-          <div className="logs-pager">
-            <button className="btn-small" onClick={() => setLogsPage((p) => Math.max(1, p - 1))} disabled={logsPage <= 1 || logsLoading}>
-              Prev
-            </button>
-            <span className="muted small">
-              page {logsPage}
-              {logsPages ? `/${logsPages}` : ''}
-              {logsLoading ? ' …' : ''}
-            </span>
-            <button
-              className="btn-small"
-              onClick={() => setLogsPage((p) => p + 1)}
-              disabled={logsLoading || (logsPages != null && logsPage >= logsPages) || (logsPages == null && logs.length < LOGS_PAGE_SIZE)}
-            >
-              Next
-            </button>
-          </div>
-        )}
-        <p className="muted small pricing-hint">
-          Tokens: total token usage — <code>p</code> = prompt tokens, <code>c</code> = completion tokens
-          (contoh: <code>149,930 (p 148,646 / c 1,284)</code>).
-        </p>
+        <div className="logs-bottom">
+          <span className="muted small">
+            Tokens: total token usage — <code>p</code> = prompt tokens, <code>c</code> = completion tokens
+            (contoh: <code>149,930 (p 148,646 / c 1,284)</code>).
+          </span>
+          {logs.length > 0 && (
+            <div className="logs-pager">
+              <button className="btn-small" onClick={() => setLogsPage((p) => Math.max(1, p - 1))} disabled={logsPage <= 1 || logsLoading}>
+                Prev
+              </button>
+              <span className="muted small">
+                page {logsPage}
+                {logsPages ? `/${logsPages}` : ''}
+                {logsLoading ? ' …' : ''}
+              </span>
+              <button
+                className="btn-small"
+                onClick={() => setLogsPage((p) => p + 1)}
+                disabled={logsLoading || (logsPages != null && logsPage >= logsPages) || (logsPages == null && logs.length < LOGS_PAGE_SIZE)}
+              >
+                Next
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {detailModel != null &&
