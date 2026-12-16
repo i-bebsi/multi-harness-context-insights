@@ -725,7 +725,7 @@ export const infoContent = {
               "desc": [
                 {
                   "t": "text",
-                  "v": "Log per request, 10 baris/halaman (Prev/Next): No., Time, Model, Tokens, Spend, Duration, Call type, Request ID. Tokens = \"total (p prompt / c completion)\". Log hanya milik key pemanggil."
+                  "v": "Log per request, 10 baris/halaman (Prev/Next di kanan bawah): No., Time, Model, Tokens, Spend, Duration, Call type, Request ID. Tokens = \"total (p prompt / c completion)\". Filter model dan rentang tanggal ada di kanan atas (tanpa label); keduanya juga memengaruhi Card Model Usage. Log hanya milik key pemanggil."
                 }
               ]
             },
