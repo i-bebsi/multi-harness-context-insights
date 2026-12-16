@@ -40,12 +40,20 @@ type v2TokenStats struct {
 }
 
 type timingStats struct {
-	LifetimeSeconds float64 `json:"lifetime_seconds"`
-	ToolRunSeconds  float64 `json:"tool_run_seconds"`
-	ModelSeconds    float64 `json:"model_seconds"`
-	Available       bool    `json:"available"`
-	ThroughputTPS   float64 `json:"throughput_tps"`
-	Note            string  `json:"note"`
+	LifetimeSeconds   float64      `json:"lifetime_seconds"`
+	ToolRunSeconds    float64      `json:"tool_run_seconds"`
+	ToolRunByCategory []toolRunCat `json:"tool_run_by_category"`
+	ModelSeconds      float64      `json:"model_seconds"`
+	Available         bool         `json:"available"`
+	ThroughputTPS     float64      `json:"throughput_tps"`
+	Note              string       `json:"note"`
+}
+
+// toolRunCat is one tool-result bucket: the normalized tool name and the
+// summed guarded duration it accumulated (in seconds).
+type toolRunCat struct {
+	Tool    string  `json:"tool"`
+	Seconds float64 `json:"seconds"`
 }
 
 type listSummary struct {
@@ -85,6 +93,11 @@ func (s *Server) handleOverviewV2(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	toolRunCat, err := queryToolRunByCategory(s.db, f)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 	priced, err := s.countPricedSessions(f)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
@@ -111,10 +124,11 @@ func (s *Server) handleOverviewV2(w http.ResponseWriter, r *http.Request) {
 		CacheReadTokens: agg.CacheRead, CacheWriteTokens: agg.CacheWrite, TotalTokens: agg.Total,
 	}
 	tmg := timingStats{
-		LifetimeSeconds: agg.ActiveSeconds,
-		ToolRunSeconds:  toolRunMS / 1000,
-		Available:       agg.ActiveSeconds > 0,
-		ThroughputTPS:   k.ThroughputTPS,
+		LifetimeSeconds:   agg.ActiveSeconds,
+		ToolRunSeconds:    toolRunMS / 1000,
+		ToolRunByCategory: toolRunCat,
+		Available:         agg.ActiveSeconds > 0,
+		ThroughputTPS:     k.ThroughputTPS,
 	}
 	tmg.ModelSeconds = tmg.LifetimeSeconds - tmg.ToolRunSeconds
 	if tmg.ModelSeconds < 0 {
@@ -276,6 +290,36 @@ func queryToolRunMS(d *db.DB, f filt) (float64, error) {
 		FROM unified_events e JOIN unified_sessions s ON s.id=e.session_id
 		WHERE e.event_type='tool_result' AND `+where, args...).Scan(&ms)
 	return ms, err
+}
+
+// queryToolRunByCategory sums guarded tool_result durations broken down by
+// normalized tool name, so the Timing Stats donut can show per-category time
+// (shell vs file read/edit/write vs search vs skill vs other). Same
+// 0..1-day guard as queryToolRunMS; tool_result rows with no tool name are
+// bucketed as "other". Always returns a non-nil slice (JSON [] on no rows).
+func queryToolRunByCategory(d *db.DB, f filt) ([]toolRunCat, error) {
+	where, args := f.eventWhere()
+	out := make([]toolRunCat, 0, 8)
+	rows, err := d.Query(`SELECT COALESCE(NULLIF(e.tool_name,''),'other') AS t,
+			COALESCE(SUM(CASE WHEN e.duration_ms BETWEEN 0 AND 86400000 THEN e.duration_ms ELSE 0 END),0) AS ms
+		FROM unified_events e JOIN unified_sessions s ON s.id=e.session_id
+		WHERE e.event_type='tool_result' AND `+where+`
+		GROUP BY t ORDER BY ms DESC`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var tool string
+		var ms float64
+		if err := rows.Scan(&tool, &ms); err != nil {
+			return nil, err
+		}
+		if s := ms / 1000; s > 0 {
+			out = append(out, toolRunCat{Tool: tool, Seconds: s})
+		}
+	}
+	return out, rows.Err()
 }
 
 // countPricedSessions counts sessions with a harness-provided cost or an

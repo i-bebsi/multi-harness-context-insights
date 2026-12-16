@@ -98,6 +98,14 @@ func TestOverviewV2KPIs(t *testing.T) {
 		tmg["available"] != true {
 		t.Errorf("timing_stats = %v", tmg)
 	}
+	// Tool-run seconds broken down by normalized tool category (per-tool).
+	cat := tmg["tool_run_by_category"].([]any)
+	if len(cat) != 1 {
+		t.Fatalf("tool_run_by_category = %d rows, want 1 (%v)", len(cat), cat)
+	}
+	if c := cat[0].(map[string]any); c["tool"] != "bash" || !approx(c["seconds"].(float64), 1) {
+		t.Errorf("tool_run_by_category[0] = %v, want bash/1s", c)
+	}
 }
 
 func TestOverviewV2SkillsAndRecentSessions(t *testing.T) {
