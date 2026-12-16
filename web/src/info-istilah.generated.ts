@@ -683,7 +683,7 @@ export const infoContent = {
               "desc": [
                 {
                   "t": "text",
-                  "v": "Daftar model yang bisa dijangkau key (AIGateway /v1/models, OpenAI-compatible). Check per baris & Check all menguji kesehatan: ✓ sehat, ✗ gagal, — belum dicek; klik ikon untuk modal detail JSON. Check all = ringkasan \"X/Y healthy\"; saat memeriksa tombol jadi \"Checking…\"."
+                  "v": "Daftar model yang bisa dijangkau key (AIGateway /v1/models, OpenAI-compatible). Check per baris & Check all menguji kesehatan; hasil per baris ditampilkan ikon SVG — centang (sehat) / silang (gagal) — dan belum dicek berarti tanpa ikon. Klik ikon untuk modal detail JSON. Check all = ringkasan \"X/Y healthy\"; saat memeriksa tombol jadi \"Checking…\"."
                 }
               ]
             },
@@ -697,7 +697,7 @@ export const infoContent = {
               "desc": [
                 {
                   "t": "text",
-                  "v": "Rekap mini SELURUH riwayat spend logs (2 kolom × 4 baris): Most-used model, Avg tokens/request, Top model by tokens, Total tokens, Top model by spend, Total spend, Prompt vs completion tokens, Model count — tiap tile ada keterangan kecil. Footer: \"N requests · all logs · dd/mm/yyyy → dd/mm/yyyy\". Saat data diambil tampil \"Loading…\" dan tile \"—\"."
+                  "v": "Rekap mini SELURUH riwayat spend logs (2 kolom × 4 baris): Most-used model, Avg tokens/request, Top model by tokens, Total tokens, Top model by spend, Total spend, Prompt vs completion tokens, Model count — tiap tile ada keterangan kecil. Footer: \"N requests · all logs · dd/mm/yyyy → dd/mm/yyyy\". Saat data diambil tampil label \"Loading…\" dan spinner di tiap tile (bukan \"—\")."
                 }
               ]
             },
@@ -1076,13 +1076,13 @@ export const infoContent = {
               "term": [
                 {
                   "t": "text",
-                  "v": "Kenapa Model Usage masih \"—\" / Loading…?"
+                  "v": "Kenapa Model Usage menampilkan spinner / \"—\"?"
                 }
               ],
               "desc": [
                 {
                   "t": "text",
-                  "v": "Card menarik seluruh halaman spend logs untuk agregasi — bisa beberapa detik; bila AIGateway tak terjangkau tile tetap \"—\"."
+                  "v": "Selama agregasi menarik seluruh halaman spend logs (bisa beberapa detik), tiap tile menampilkan spinner + label \"Loading…\"; bila data belum ada / AIGateway tak terjangkau, tile tetap \"—\"."
                 }
               ]
             },
