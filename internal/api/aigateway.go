@@ -437,6 +437,11 @@ func (s *Server) handleAIGatewayLogs(w http.ResponseWriter, r *http.Request) {
 	} else {
 		q.Set("end_date", time.Now().Format("2006-01-02 15:04:05"))
 	}
+	// Forward an optional model filter so the gateway pages results for a single
+	// model (keeps table pagination consistent with the filter).
+	if v := r.URL.Query().Get("model"); v != "" {
+		q.Set("model", v)
+	}
 	body, status, err := aigatewayRequest(r.Context(), http.MethodGet, key, "/spend/logs/v2", q)
 	writeRelayError(w, status, body, err)
 }

@@ -400,6 +400,39 @@ func TestHandleAIGatewayLogsV2(t *testing.T) {
 	}
 }
 
+func TestHandleAIGatewayLogsForwardsModelFilter(t *testing.T) {
+	var got url.Values
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/spend/logs/v2" {
+			http.NotFound(w, r)
+			return
+		}
+		got = r.URL.Query()
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"data":[],"total":0,"page":1,"page_size":20,"total_pages":1}`))
+	}))
+	t.Cleanup(srv.Close)
+	old := aigatewayBase
+	aigatewayBase = srv.URL
+	t.Cleanup(func() { aigatewayBase = old })
+
+	s := &Server{}
+	req := httptest.NewRequest(http.MethodGet, "/api/aigateway/logs?model=deepseek-ai%2FDeepSeek-V4-Flash-0731&start_date=2026-01-01&end_date=2026-12-31", nil)
+	req.Header.Set("Authorization", "Bearer sk-test-key")
+	rec := httptest.NewRecorder()
+	s.handleAIGatewayLogs(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("logs code=%d want 200", rec.Code)
+	}
+	// The client's model filter and explicit date window must reach the gateway.
+	if got.Get("model") != "deepseek-ai/DeepSeek-V4-Flash-0731" {
+		t.Errorf("model not forwarded: %v", got)
+	}
+	if got.Get("start_date") != "2026-01-01" || got.Get("end_date") != "2026-12-31" {
+		t.Errorf("client dates not forwarded: %v", got)
+	}
+}
+
 func TestHandleAIGatewayProxyHealth(t *testing.T) {
 	fakeAIGatewayRoute(t, "/health/readiness", `{"status":"ok"}`, http.StatusOK)
 	s := &Server{}
