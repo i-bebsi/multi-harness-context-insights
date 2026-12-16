@@ -318,7 +318,7 @@ export default function OverviewV2({
               }))
               const residual = Math.max(0, data?.timing_stats.model_seconds ?? 0)
               if (residual > 0) {
-                segs.push({ label: 'Model & other', value: residual, color: TOKEN_COLORS.input })
+                segs.push({ label: 'Model', value: residual, color: TOKEN_COLORS.input })
               }
               return segs
             })()}
