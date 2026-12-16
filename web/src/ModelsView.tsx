@@ -851,12 +851,11 @@ export default function ModelsView({
             </button>
           </div>
         )}
+        <p className="muted small pricing-hint">
+          Tokens: total token usage — <code>p</code> = prompt tokens, <code>c</code> = completion tokens
+          (contoh: <code>149,930 (p 148,646 / c 1,284)</code>).
+        </p>
       </div>
-
-      <p className="muted small pricing-hint">
-        Tokens: total token usage — <code>p</code> = prompt tokens, <code>c</code> = completion tokens
-        (contoh: <code>149,930 (p 148,646 / c 1,284)</code>).
-      </p>
 
       {detailModel != null &&
         (() => {
