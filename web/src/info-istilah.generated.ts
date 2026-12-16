@@ -105,6 +105,31 @@ export const infoContent = {
               }
             ]
           ]
+        },
+        {
+          "kind": "p",
+          "inlines": [
+            {
+              "t": "text",
+              "v": "Catatan macOS: app dari .dmg belum ditandatangani/notarisasi, jadi saat pertama dibuka bisa muncul \"… is damaged and can't be opened\" (Gatekeeper). Kalau begitu, pindahkan app ke "
+            },
+            {
+              "t": "code",
+              "v": "/Applications"
+            },
+            {
+              "t": "text",
+              "v": ", lalu di Terminal jalankan: "
+            },
+            {
+              "t": "code",
+              "v": "xattr -dr com.apple.quarantine \"/Applications/Harness Insights.app\""
+            },
+            {
+              "t": "text",
+              "v": ", lalu buka lagi. (Alternatif: klik kanan → Open, atau System Settings → Privacy & Security → Open Anyway.)"
+            }
+          ]
         }
       ]
     },

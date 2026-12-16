@@ -11,6 +11,13 @@ Dashboard membaca data dari harness secara **read-only** dan menyajikan visibili
 - **Deploy docker:** lihat README → "Deployment (Docker)" — cukup satu URL, tanpa clone.
 - **Download macOS:** [Unduh aplikasi macOS](/public/HarnessInsights-macos.dmg).
 
+Catatan macOS: app dari .dmg belum ditandatangani/notarisasi, jadi saat pertama
+dibuka bisa muncul "… is damaged and can't be opened" (Gatekeeper). Kalau begitu,
+pindahkan app ke `/Applications`, lalu di Terminal jalankan:
+`xattr -dr com.apple.quarantine "/Applications/Harness Insights.app"`, lalu buka
+lagi. (Alternatif: klik kanan → Open, atau System Settings → Privacy & Security
+→ Open Anyway.)
+
 ## Cara menginputkan API key
 
 API key AIGateway diperlukan untuk kartu **Actual Cost** dan tab **Models** (daftar model). Key disimpan di browser (localStorage), dikirim ke backend sebagai header `Authorization: ***` dan **tidak pernah disimpan di server**.
