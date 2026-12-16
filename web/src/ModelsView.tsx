@@ -758,49 +758,21 @@ export default function ModelsView({
       <div className="panel" style={{ marginTop: '1rem' }}>
         <div className="panel-head">
           <h2>Spend logs</h2>
-          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-            <button className="btn-small" onClick={() => setLogsPage((p) => Math.max(1, p - 1))} disabled={logsPage <= 1 || logsLoading}>
-              Prev
-            </button>
-            <span className="muted small">
-              page {logsPage}
-              {logsPages ? `/${logsPages}` : ''}
-              {logsLoading ? ' …' : ''}
-            </span>
-            <button
-              className="btn-small"
-              onClick={() => setLogsPage((p) => p + 1)}
-              disabled={logsLoading || (logsPages != null && logsPage >= logsPages) || (logsPages == null && logs.length < LOGS_PAGE_SIZE)}
-            >
-              Next
-            </button>
-          </div>
-        </div>
-        <div className="logs-filter" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 8 }}>
-          <label className="field">
-            Model
-            <select value={logModel} onChange={(e) => setLogModel(e.target.value)}>
+          <div className="logs-filter">
+            <select value={logModel} onChange={(e) => setLogModel(e.target.value)} title="Filter by model">
               <option value="">All models</option>
               {(models ?? []).map((m) => (
-                <option key={m} value={m}>
-                  {displayModel(m)}
-                </option>
+                <option key={m} value={m}>{displayModel(m)}</option>
               ))}
             </select>
-          </label>
-          <label className="field">
-            From
-            <input type="date" value={logFrom} onChange={(e) => setLogFrom(e.target.value)} />
-          </label>
-          <label className="field">
-            To
-            <input type="date" value={logTo} onChange={(e) => setLogTo(e.target.value)} />
-          </label>
-          {(logModel || logFrom || logTo) && (
-            <button className="btn-small" onClick={() => { setLogModel(''); setLogFrom(''); setLogTo('') }}>
-              Reset
-            </button>
-          )}
+            <input type="date" value={logFrom} onChange={(e) => setLogFrom(e.target.value)} title="From date" />
+            <input type="date" value={logTo} onChange={(e) => setLogTo(e.target.value)} title="To date" />
+            {(logModel || logFrom || logTo) && (
+              <button className="btn-small" title="Reset filters" onClick={() => { setLogModel(''); setLogFrom(''); setLogTo('') }}>
+                Reset
+              </button>
+            )}
+          </div>
         </div>
         {logsLoading && logs.length === 0 && <p className="muted small">Loading logs…</p>}
         {!logsLoading && logs.length === 0 && !logsError && <p className="muted small">No spend logs yet.</p>}
@@ -858,6 +830,25 @@ export default function ModelsView({
                 })}
               </tbody>
             </table>
+          </div>
+        )}
+        {logs.length > 0 && (
+          <div className="logs-pager">
+            <button className="btn-small" onClick={() => setLogsPage((p) => Math.max(1, p - 1))} disabled={logsPage <= 1 || logsLoading}>
+              Prev
+            </button>
+            <span className="muted small">
+              page {logsPage}
+              {logsPages ? `/${logsPages}` : ''}
+              {logsLoading ? ' …' : ''}
+            </span>
+            <button
+              className="btn-small"
+              onClick={() => setLogsPage((p) => p + 1)}
+              disabled={logsLoading || (logsPages != null && logsPage >= logsPages) || (logsPages == null && logs.length < LOGS_PAGE_SIZE)}
+            >
+              Next
+            </button>
           </div>
         )}
       </div>
