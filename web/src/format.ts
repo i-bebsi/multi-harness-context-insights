@@ -10,8 +10,6 @@ export const fmtPrice = (n: number) => {
   return n.toFixed(4).replace(/0+$/, '').replace(/\.$/, '')
 }
 export const fmtPct = (n: number) => `${((n || 0) * 100).toFixed(1)}%`
-export const fmtDate = (ts: number) => new Date(ts * 1000).toLocaleString()
-
 // fmtDuration renders seconds as "3M05d" (>= 30 days, months+days), "1d05h"
 // (>= 24h, days+hours), "1h22m" / "5m03s" / "42s".
 export const fmtDuration = (seconds: number) => {

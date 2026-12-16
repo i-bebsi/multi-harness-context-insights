@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { fmtCost, fmtCost2, fmtDuration, fmtInt, fmtPct, fmtPrice } from './format'
+import { fmtCost, fmtCost2, fmtDuration, fmtInt, fmtPct } from './format'
 
 type ModelsResponse = {
   configured: boolean

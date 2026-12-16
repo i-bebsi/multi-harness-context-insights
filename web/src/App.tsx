@@ -3,7 +3,6 @@ import { Session, fmtInt, fmtPrice, rangeQuery, rangeLabel } from './format'
 import OverviewV2 from './OverviewV2'
 import ModelsView from './ModelsView'
 import InfoModal from './InfoModal'
-import SessionCard from './SessionCard'
 
 type Overview = {
   kpis: {
