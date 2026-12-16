@@ -313,6 +313,9 @@ func ConfigWith(hermes, opencode, claude string) *config.Config {
 	set(&c.Hermes, hermes)
 	set(&c.OpenCode, opencode)
 	set(&c.Claude, claude)
+	// Point DeepSeek at a path that never exists so SyncAll stays hermetic in
+	// tests (an empty path would resolve to the real ~/.dsh/sessions).
+	set(&c.DeepSeek, filepath.Join(filepath.Dir(hermes), "dsh-missing"))
 	c.DebounceMS = 100
 	return c
 }

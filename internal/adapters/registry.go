@@ -9,6 +9,7 @@ import (
 
 	"agent-context-insights/internal/adapters/claudecode"
 	"agent-context-insights/internal/adapters/common"
+	"agent-context-insights/internal/adapters/dsh"
 	"agent-context-insights/internal/adapters/hermes"
 	"agent-context-insights/internal/adapters/opencode"
 	"agent-context-insights/internal/config"
@@ -57,6 +58,7 @@ type Registry struct {
 	hermes   *hermes.Adapter
 	opencode *opencode.Adapter
 	claude   *claudecode.Adapter
+	deepseek *dsh.Adapter
 	order    []string
 }
 
@@ -69,8 +71,9 @@ func NewRegistry(cfg *config.Config, p *pricing.Pricing, d *db.DB) *Registry {
 		hermes:   hermes.New(),
 		opencode: opencode.New(),
 		claude:   claudecode.New(),
+		deepseek: dsh.New(),
 	}
-	r.order = []string{"hermes", "opencode", "claude-code"}
+	r.order = []string{"hermes", "opencode", "claude-code", "deepseek"}
 	return r
 }
 
@@ -82,6 +85,8 @@ func (r *Registry) adapter(name string) (Adapter, error) {
 		return r.opencode, nil
 	case "claude-code":
 		return r.claude, nil
+	case "deepseek":
+		return r.deepseek, nil
 	}
 	return nil, errors.New("unknown adapter: " + name)
 }
@@ -94,6 +99,8 @@ func (r *Registry) override(name string) string {
 		return r.cfg.OpenCode.Path
 	case "claude-code":
 		return r.cfg.Claude.Path
+	case "deepseek":
+		return r.cfg.DeepSeek.Path
 	}
 	return ""
 }
@@ -106,6 +113,8 @@ func (r *Registry) enabled(name string) bool {
 		return r.cfg.OpenCode.IsEnabled()
 	case "claude-code":
 		return r.cfg.Claude.IsEnabled()
+	case "deepseek":
+		return r.cfg.DeepSeek.IsEnabled()
 	}
 	return false
 }

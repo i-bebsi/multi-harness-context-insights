@@ -147,21 +147,21 @@ func TestAPIHealthAdaptersAndStatic(t *testing.T) {
 	if health["ok"] != true {
 		t.Errorf("health.ok = %v, want true", health["ok"])
 	}
-	if got := int(health["adapters"].(float64)); got != 3 {
-		t.Errorf("health.adapters = %d, want 3", got)
+	if got := int(health["adapters"].(float64)); got != 4 {
+		t.Errorf("health.adapters = %d, want 4", got)
 	}
 
 	_, status := do(t, h, "/api/adapters/status")
 	items := status["adapters"].([]any)
-	if len(items) != 3 {
-		t.Fatalf("adapters = %d, want 3", len(items))
+	if len(items) != 4 {
+		t.Fatalf("adapters = %d, want 4", len(items))
 	}
 	names := map[string]bool{}
 	for _, it := range items {
 		m := it.(map[string]any)
 		names[m["name"].(string)] = true
 	}
-	for _, want := range []string{"hermes", "opencode", "claude-code"} {
+	for _, want := range []string{"hermes", "opencode", "claude-code", "deepseek"} {
 		if !names[want] {
 			t.Errorf("adapter %q missing from status", want)
 		}

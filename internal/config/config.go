@@ -29,6 +29,7 @@ type Config struct {
 	Hermes      Source `json:"hermes"`
 	OpenCode    Source `json:"opencode"`
 	Claude      Source `json:"claude"`
+	DeepSeek    Source `json:"deepseek"`
 	DebounceMS  int    `json:"debounce_ms"`
 }
 
@@ -114,6 +115,9 @@ func (c *Config) applyEnv() {
 	}
 	if v := os.Getenv("AGENT_CONTEXT_INSIGHTS_CLAUDE_PATH"); v != "" {
 		c.Claude.Path = expandHome(v)
+	}
+	if v := os.Getenv("AGENT_CONTEXT_INSIGHTS_DEEPSEEK_PATH"); v != "" {
+		c.DeepSeek.Path = expandHome(v)
 	}
 	if v := os.Getenv("AGENT_CONTEXT_INSIGHTS_DEBOUNCE_MS"); v != "" {
 		if d, err := strconv.Atoi(v); err == nil && d > 0 {
