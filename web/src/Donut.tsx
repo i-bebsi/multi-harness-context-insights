@@ -1,4 +1,4 @@
-export type DonutSegment = { label: string; value: number; color: string; sub?: string }
+export type DonutSegment = { label: string; value: number; color: string }
 
 // Donut renders an SVG ring chart without a chart library. Negative values
 // are treated as 0; a zero total renders only the track.

@@ -311,22 +311,19 @@ export default function OverviewV2({
             note={data?.timing_stats.note}
             segments={(() => {
               const cats = data?.timing_stats.tool_run_by_category ?? []
-              let segs: DonutSegment[] = cats.map((c, i) => ({
-                label: toolLabel(c.tool),
-                value: c.seconds,
-                color: toolColor(c.tool, i),
-              }))
-              const residual = Math.max(0, data?.timing_stats.model_seconds ?? 0)
-              if (residual > 0) {
-                segs.push({
-                  label: 'Model',
-                  value: residual,
-                  color: TOKEN_COLORS.input,
-                  sub: 'lifetime − tool runs (incl. idle)',
-                })
-              }
-              // Largest segment on top.
-              segs = [...segs].sort((a, b) => b.value - a.value)
+              let segs: DonutSegment[] = cats
+                .map((c, i) => ({
+                  label: toolLabel(c.tool),
+                  value: c.seconds,
+                  color: toolColor(c.tool, i),
+                }))
+                .concat(
+                  (data?.timing_stats.model_seconds ?? 0) > 0
+                    ? [{ label: 'Model', value: data!.timing_stats.model_seconds!, color: TOKEN_COLORS.input }]
+                    : [],
+                )
+              // Drop zero-contribution segments; keep the largest on top.
+              segs = segs.filter((s) => s.value > 0).sort((a, b) => b.value - a.value)
               return segs
             })()}
           />
@@ -535,6 +532,10 @@ const TOOL_LABEL: Record<string, string> = {
 const toolColor = (name: string, idx: number) => TOOL_COLORS[name] ?? TOOL_PALETTE[idx % TOOL_PALETTE.length]
 const toolLabel = (name: string) => TOOL_LABEL[name] ?? name
 
+// Percentage with up to 4 decimals (trailing zeros trimmed) so tiny segments
+// stay visible precisely instead of rounding to "0.0%".
+const fmtPct4 = (n: number) => `${parseFloat(((n || 0) * 100).toFixed(4))}%`
+
 function DonutCard({ title, sub, segments, center, subCenter, format, note }: {
   title: string
   sub: string
@@ -558,9 +559,8 @@ function DonutCard({ title, sub, segments, center, subCenter, format, note }: {
             <li key={s.label}>
               <span className="sw" style={{ background: s.color }} />
               <span className="legend-label">{s.label}</span>
-              <strong>{total > 0 ? fmtPct(Math.max(0, s.value) / total) : '0%'}</strong>
+              <strong>{total > 0 ? fmtPct4(Math.max(0, s.value) / total) : '0%'}</strong>
               <span className="muted">{format(Math.max(0, s.value))}</span>
-              {s.sub && <span className="muted small dsub">{s.sub}</span>}
             </li>
           ))}
         </ul>

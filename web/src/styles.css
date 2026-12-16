@@ -784,7 +784,6 @@ tr:last-child td {
 .legend li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; font-size: 13px; }
 .legend .sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
 .legend-label { color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.legend .dsub { grid-column: 2 / -1; margin-top: -3px; }
 .v2-lists { display: grid; gap: 14px; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 14px; }
 .v2-lists > .panel { min-width: 0; }
 .v2-extras { display: grid; gap: 14px; margin-bottom: 14px; }
