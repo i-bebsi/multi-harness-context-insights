@@ -9,6 +9,13 @@ Versi dokumen ini menyelaraskan istilah dengan kode sumber (Go backend
 `internal/api/`, frontend React `web/src/`) dan `docs/user-manual.md`. Bila ada
 selisih antara dokumen dan tampilan, yang benar adalah tampilan + kode.
 
+### Info & istilah (modal)
+
+Tombol info di header membuka modal **Info & Istilah** — referensi fitur/istilah
+ringkas (akses, API key, kartu KPI, konsep, tab Models & Pricing, FAQ). Konten
+modal di-generate saat build dari `docs/info-istilah.md`; dokumen panjang ini
+(`istilah-dan-definisi.md`) dan `docs/user-manual.md` adalah panduan lengkapnya.
+
 ---
 
 ## 1. Konsep dasar (perlu dipahami dulu)
@@ -87,12 +94,12 @@ bukan perkiraan per-pesan.)
 
 ### Timing Stats
 Donut kecil = pembagian **waktu** dalam sebuah "session lifetime" (durasi
-lifetime sesi):
+lifetime sesi). Waktu tool dipecah per **kategori tool**, lalu ada sisa model:
 
 | Segmen | Arti |
 | --- | --- |
-| **Tool runs** | Total waktu tool benar-benar berjalan (jumlahan durasi `tool_result`, dijaga dari nilai tak valid). |
-| **Model & other** | Lifetime sesi dikurangi tool runs — mencakup waktu model + selisih yang tidak dilaporkan harness terpisah (mis. latency reasoning, TTFT, jeda). |
+| **Kategori tool** (bash, file read/edit/write, search/grep/glob, skill, compress, todo, other) | Total waktu tool benar-benar berjalan per kategori (jumlahan durasi `tool_result` per kategori, dijaga dari nilai tak valid). |
+| **Model & other** | Lifetime sesi dikurangi semua tool runs — mencakup waktu model + selisih yang tidak dilaporkan harness terpisah (mis. latency reasoning, TTFT, jeda). |
 
 Tengah donut = `lifetime_seconds`; sub-tengah = **throughput tok/s** (lihat
 bawah). Jika tidak ada data lifetime → `n/a`.
@@ -112,6 +119,9 @@ data mulai.
 | **Skill Loaded** | Skill (kemampuan/keahlian AI) yang dipanggil lewat tool skill harness (Hermes `skill_view`, Claude Code `Skill`); detail = berapa session memuat skill itu. Dikeluarkan dari daftar command (bukan perintah shell). |
 | **Tool Calls** | Peringkat tool/nama tool terbanyak dipanggil. |
 | **Command Executions** | Peringkat perintah/program shell yang dijalankan (`git`, `npm`, `python3`, …). |
+
+Setiap panel daftar memaginasi **7 baris per halaman**; indikator halaman
+(Prev/Next) hanya muncul bila ada lebih dari 7 baris.
 
 ---
 
@@ -146,10 +156,12 @@ AIGateway — …"); detail teknis (HTTP/host) tidak ditampilkan di UI.
   AIGateway (format OpenAI-compatible). Ini model yang tersedia **untuk key
   yang dipakai**, bukan semua model di proxy.
 - **Check** per baris & **Check all**: menguji kesehatan model lewat relay
-  `/health?model_id=<id>`. Hasil per baris: ✓ sehat, ✗ gagal, — belum dicek.
-- Ikon ✓/✗ bisa diklik untuk membuka **modal detail** berisi JSON respons
+  `/health?model_id=<id>`. Hasil per baris ditampilkan sebagai ikon SVG:
+  centang (sehat), tanda silang (gagal), atau dash (belum dicek).
+- Ikon itu bisa diklik untuk membuka **modal detail** berisi JSON respons
   health. Saat pemeriksaan berjalan tombol menjadi "Checking…" (nonaktif).
 - **Check all** menampilkan ringkasan `X/Y healthy` di samping tombol.
+- Daftar model dipaginasi, **7 model per halaman**.
 - Nama model panjang ditampilkan dengan alias (mis.
   `deepseek-ai/DeepSeek-V4-Flash-0731` → `nvidia-dgx`).
 
@@ -184,11 +196,13 @@ waktu request, format tanggal dd/mm/yyyy). Saat data diambil, panel menampilkan
 "Loading…" dan tile berisi `—`.
 
 ### Spend logs
-Log pemakaian per request, 10 baris/halaman (tombol Prev/Next, indikator
-`page N/M`). Kolom: No., Time, Model, Tokens, Spend, Duration, Call type,
+Log pemakaian per request, 10 baris/halaman (tombol Prev/Next di kanan bawah,
+indikator `page N/M`). Kolom: No., Time, Model, Tokens, Spend, Duration, Call type,
 Request ID. Format Tokens: `total (p prompt / c completion)` — p = prompt
-tokens, c = completion tokens (hint di bawah tabel). Sumber: relay
-`/spend/logs/v2` dengan Bearer key — log yang tampil hanya milik key pemanggil.
+tokens, c = completion tokens (hint di bawah tabel). Filter **model** dan
+**rentang tanggal** ada di kanan atas (tanpa label); keduanya juga memengaruhi
+Card Model Usage. Sumber: relay `/spend/logs/v2` dengan Bearer key — log yang
+tampil hanya milik key pemanggil.
 
 ### Hak akses pricing (Download/Upload CSV)
 Tombol Download/Upload CSV pada bagian Pricing hanya muncul untuk key alias
