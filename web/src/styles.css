@@ -928,6 +928,10 @@ tr:last-child td {
   padding: 0.3rem 0.5rem;
 }
 .health-row { display: inline-flex; align-items: center; gap: 6px; }
+.rank-pager {
+  display: flex; align-items: center; justify-content: flex-end; gap: 8px;
+  margin-top: 0.5rem;
+}
 .models-pager {
   display: flex; align-items: center; justify-content: flex-end; gap: 8px;
   margin-top: 0.5rem;

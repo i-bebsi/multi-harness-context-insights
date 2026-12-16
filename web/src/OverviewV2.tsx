@@ -536,11 +536,17 @@ function DonutCard({ title, sub, segments, center, subCenter, format, note }: {
   )
 }
 
-function RankList({ title, sub, rows }: {
+function RankList({ title, sub, rows, pageSize = 7 }: {
   title: string
   sub: string
   rows: { name: string; count: number; detail?: string }[]
+  pageSize?: number
 }) {
+  const [page, setPage] = useState(1)
+  const totalPages = Math.max(1, Math.ceil(rows.length / pageSize))
+  const safePage = Math.min(page, totalPages)
+  const start = (safePage - 1) * pageSize
+  const pageRows = rows.slice(start, start + pageSize)
   const max = Math.max(1, ...rows.map((r) => r.count))
   return (
     <div className="panel">
@@ -552,7 +558,7 @@ function RankList({ title, sub, rows }: {
         <p className="muted">No data in this range.</p>
       ) : (
         <ul className="rank-bars">
-          {rows.map((r) => (
+          {pageRows.map((r) => (
             <li key={r.name}>
               <div className="rb-top">
                 <span className="rb-name">{r.name}</span>
@@ -565,6 +571,27 @@ function RankList({ title, sub, rows }: {
             </li>
           ))}
         </ul>
+      )}
+      {rows.length > 0 && (
+        <div className="rank-pager">
+          <button
+            className="btn-small"
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            disabled={safePage <= 1}
+          >
+            Prev
+          </button>
+          <span className="muted small">
+            page {safePage}/{totalPages}
+          </span>
+          <button
+            className="btn-small"
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            disabled={safePage >= totalPages}
+          >
+            Next
+          </button>
+        </div>
       )}
     </div>
   )
