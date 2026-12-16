@@ -1,7 +1,7 @@
 # Harness Insights
 
 Local-first, read-only observability for AI coding agents. One Go binary reads
-Hermes Agent, OpenCode and Claude Code data, normalizes it into a single SQLite
+Hermes Agent, OpenCode, Claude Code and DeepSeek data, normalizes it into a single SQLite
 database, and serves a dark web dashboard plus a JSON/SSE API.
 
 The harness databases/files are opened read-only. The app never writes to,
@@ -18,6 +18,7 @@ locks, or repairs them.
   schemas, with automatic fallback.
 - **Claude Code**: recursive `.jsonl` scan, usage/cache tokens, tool_use/tool_result
   pairing, thinking/text extraction, command heads, append/truncate handling.
+- **DeepSeek**: zstd-compressed `session.v4.jsonl` under `sessions/` (read-only).
 - **Pricing**: editable JSON table per model, default fallback, `harness` vs
   `estimated` cost source; CSV download/upload with a used-model list and
   recalculation of local estimates.
@@ -35,7 +36,7 @@ locks, or repairs them.
   timestamp.
 - **API**: `/api/health`, `/api/overview`, `/api/sessions`, `/api/adapters/status`,
   `/api/pricing`, `/api/events` (SSE), plus the embedded SPA.
-- **Quality gates**: synthetic fixtures for all three harnesses, `go test -race`,
+- **Quality gates**: synthetic fixtures for all four harnesses, `go test -race`,
   and cross-compilation for linux/amd64, linux/arm64, darwin/amd64,
   darwin/arm64 and windows/amd64.
 
@@ -157,7 +158,7 @@ dashboard to reflect newly ingested sessions.
 
 Kami rekomendasikan aplikasi desktop **Tauri** (bukan Electron) untuk paket standalone
 macOS & Windows, model **lokal-per-user**: tiap user menginstal app di laptopnya sendiri,
-dan app membaca data harness **di laptop itu sendiri** (Hermes/OpenCode/Claude) — jadi tiap
+dan app membaca data harness **di laptop itu sendiri** (Hermes/OpenCode/Claude/DeepSeek) — jadi tiap
 user lihat data miliknya tanpa server dan tanpa upload. Ini menyelesaikan batasan browser
 yang tidak bisa membaca file lokal: data dibaca oleh proses **native** (binary Go), bukan
 oleh browser.
@@ -213,10 +214,14 @@ Default data/app locations:
 | Hermes | `~/.hermes/state.db`, `$HERMES_HOME/state.db`, `%LOCALAPPDATA%\hermes\state.db`, plus `profiles/*/state.db` |
 | OpenCode | `$XDG_DATA_HOME/opencode/opencode.db`, `~/.local/share/opencode/opencode.db`, `~/Library/Application Support/opencode/opencode.db`, `%USERPROFILE%\.local\share\opencode\opencode.db` |
 | Claude Code | `~/.claude/projects/**/*.jsonl`, `$CLAUDE_CONFIG_DIR/projects/**/*.jsonl`, `%USERPROFILE%\.claude\projects\**\*.jsonl` |
+| DeepSeek | `$DSH_HOME/sessions` (default `~/.dsh/sessions`), `session.v4.jsonl.zstd` |
 
-Override a source with `hermes.path`, `opencode.path`, `claude.path` in
-`config.json`, or `AGENT_CONTEXT_INSIGHTS_HERMES_PATH`,
-`AGENT_CONTEXT_INSIGHTS_OPENCODE_PATH`, `AGENT_CONTEXT_INSIGHTS_CLAUDE_PATH`.
+Override a source with `hermes.path`, `opencode.path`, `claude.path`,
+`deepseek.path` in `config.json`, or
+`AGENT_CONTEXT_INSIGHTS_HERMES_PATH`,
+`AGENT_CONTEXT_INSIGHTS_OPENCODE_PATH`,
+`AGENT_CONTEXT_INSIGHTS_CLAUDE_PATH`,
+`AGENT_CONTEXT_INSIGHTS_DEEPSEEK_PATH`.
 For Claude, the path is the projects root (or a directory/file containing
 `.jsonl` files); the scanner is recursive.
 
@@ -234,7 +239,8 @@ Missing harnesses are reported as `offline`/`not installed`, not as errors.
   "debounce_ms": 500,
   "hermes": { "path": "", "enabled": true },
   "opencode": { "path": "", "enabled": true },
-  "claude": { "path": "", "enabled": true }
+  "claude": { "path": "", "enabled": true },
+  "deepseek": { "path": "", "enabled": true }
 }
 ```
 
@@ -354,7 +360,7 @@ doc.
 │   └── user-manual.md           install/usage/troubleshooting
 ├── internal/                    Go backend
 │   ├── adapters/                per-harness readers + normalization + registry
-│   │   ├── hermes/ opencode/ claudecode/   one pkg per harness (state.db / opencode.db / *.jsonl)
+│   │   ├── hermes/ opencode/ claudecode/ dsh/   one pkg per harness (state.db / opencode.db / *.jsonl / zstd jsonl)
 │   │   ├── common/              shared adapter logic
 │   │   ├── normalize/           tool/command + token normalization
 │   │   └── registry.go          adapter registry + /api/adapters/status (+ integration_test.go)
@@ -407,7 +413,8 @@ Key backend packages:
   schema: `hermes/` (`state.db` incl. `profiles/*/state.db`), `opencode/`
   (`opencode.db` v2 `session_message` + legacy `message`, with fallback),
   `claudecode/` (recursive `.jsonl`, usage/cache tokens, tool_use/tool_result
-  pairing, thinking/text, command heads), `normalize/` (tool/command + token
+  pairing, thinking/text, command heads), `dsh/` (zstd `session.v4.jsonl`),
+  `normalize/` (tool/command + token
   normalization), `common/` (shared logic), `registry.go` (registry + status).
 - `internal/db/` — SQLite schema and upserts/cursors/rollups; idempotent re-sync.
 - `internal/paths/` — OS-aware resolution of harness data dirs.
