@@ -572,7 +572,7 @@ function RankList({ title, sub, rows, pageSize = 7 }: {
           ))}
         </ul>
       )}
-      {rows.length > 0 && (
+      {rows.length > pageSize && (
         <div className="rank-pager">
           <button
             className="btn-small"
