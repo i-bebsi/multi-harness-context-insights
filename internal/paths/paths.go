@@ -24,6 +24,7 @@ type Env struct {
 	HermesHome       string
 	ClaudeConfigDir  string
 	OpenCodeDataHome string
+	DSHHome          string
 	GOOS             string
 }
 
@@ -36,6 +37,7 @@ func DetectEnv() Env {
 		HermesHome:       os.Getenv("HERMES_HOME"),
 		ClaudeConfigDir:  os.Getenv("CLAUDE_CONFIG_DIR"),
 		OpenCodeDataHome: os.Getenv("OPENCODE_DATA_HOME"),
+		DSHHome:          os.Getenv("DSH_HOME"),
 		GOOS:             runtime.GOOS,
 	}
 	if v := os.Getenv("LOCALAPPDATA"); v != "" {
@@ -240,4 +242,28 @@ func isFile(p string) bool {
 func isDir(p string) bool {
 	st, err := os.Stat(p)
 	return err == nil && st.IsDir()
+}
+
+// ResolveDeepSeek returns DeepSeek Harness session roots. DeepSeek Harness
+// ("dsh") stores one session file per session under $DSH_HOME/sessions (default
+// ~/.dsh/sessions), grouped by workspace subdirectory. An override may point at
+// the sessions root or at a single transcript file.
+func ResolveDeepSeek(e Env, override string) []Candidate {
+	var out []Candidate
+	add := func(path, source string) {
+		if path == "" {
+			return
+		}
+		out = append(out, Candidate{Path: path, Exists: pathExists(path), IsDir: isDir(path), Source: source})
+	}
+	if override != "" {
+		add(override, "config")
+		return out
+	}
+	root := e.DSHHome
+	if root == "" {
+		root = filepath.Join(e.Home, ".dsh", "sessions")
+	}
+	add(root, "default")
+	return out
 }

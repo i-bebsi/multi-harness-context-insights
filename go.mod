@@ -4,6 +4,7 @@ go 1.26.0
 
 require (
 	github.com/fsnotify/fsnotify v1.8.0
+	github.com/klauspost/compress v1.21.0
 	modernc.org/sqlite v1.34.5
 )
 
