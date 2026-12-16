@@ -34,10 +34,11 @@ type Server struct {
 	hub         *watcher.Hub
 	pricing     *pricing.Pricing
 	pricingPath string
+	publicDir   string
 }
 
-func NewAPI(d *db.DB, reg *adapters.Registry, hub *watcher.Hub, p *pricing.Pricing, pricingPath string) http.Handler {
-	s := &Server{db: d, reg: reg, hub: hub, pricing: p, pricingPath: pricingPath}
+func NewAPI(d *db.DB, reg *adapters.Registry, hub *watcher.Hub, p *pricing.Pricing, pricingPath string, publicDir string) http.Handler {
+	s := &Server{db: d, reg: reg, hub: hub, pricing: p, pricingPath: pricingPath, publicDir: publicDir}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/health", s.handleHealth)
 	mux.HandleFunc("/api/version", s.handleVersion)
@@ -56,6 +57,7 @@ func NewAPI(d *db.DB, reg *adapters.Registry, hub *watcher.Hub, p *pricing.Prici
 	mux.HandleFunc("/api/aigateway/proxyhealth", s.handleAIGatewayProxyHealth)
 	mux.HandleFunc("/api/aigateway/modelhealth", s.handleAIGatewayModelHealth)
 	mux.HandleFunc("/api/events", s.handleEvents)
+	mux.Handle("/public/", publicHandler(s.publicDir))
 	mux.Handle("/", staticHandler())
 	return mux
 }
@@ -1124,6 +1126,17 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+}
+
+// publicHandler serves files from a disk directory (e.g. a built macOS .dmg)
+// at /public/ so downloads work over the server (LAN) too, not just the embedded
+// SPA. Forces Content-Disposition: attachment so the browser downloads.
+func publicHandler(dir string) http.Handler {
+	fileServer := http.FileServer(http.Dir(dir))
+	return http.StripPrefix("/public/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Disposition", "attachment")
+		fileServer.ServeHTTP(w, r)
+	}))
 }
 
 // staticHandler serves the embedded React build with SPA fallback.

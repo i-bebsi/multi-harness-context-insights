@@ -2,14 +2,14 @@
 
 Local-first observability untuk AI coding agent (Hermes, OpenCode, Claude Code, DeepSeek). Ringkasan fitur, cara pakai, dan kamus istilah. · Versi {{version}}
 
-## Apa ini? & Cara mengakses
+## Cara mengakses
 
-Dashboard membaca data dari harness secara **read-only** dan menyajikan visibilitas pemakaian AI. Data tidak pernah diubah/ditulis; semua angka bisa dipahami lewat kamus di bawah.
+Dashboard membaca data dari harness secara **read-only** dan menyajikan visibilitas pemakaian AI. Data tidak pernah diubah/ditulis;
 
+- **Akses server:** buka `http://10.30.101.69:9120/` di browser.
 - **Akses lokal:** buka `http://127.0.0.1:9120/` di browser.
-- **Akses dari perangkat lain** (LAN): jalankan dengan `--host <LAN_IP>` lalu buka `http://<LAN_IP>:9120/`.
-- **Deploy server/Docker:** lihat README → "Deployment (Docker)" — cukup satu URL, tanpa clone.
-- **Filter:** rentang waktu (Today/7d/30d/All/Custom), Harness, Project, dan Search di bar atas.
+- **Deploy docker:** lihat README → "Deployment (Docker)" — cukup satu URL, tanpa clone.
+- **Download macOS:** [Unduh aplikasi macOS](/public/HarnessInsights-macos.dmg).
 
 ## Cara menginputkan API key
 

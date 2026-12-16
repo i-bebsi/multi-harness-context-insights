@@ -21,7 +21,7 @@ func v2Handler(t *testing.T) http.Handler {
 	seedAPIData(t, d)
 	cfg := testutil.ConfigWith(filepath.Join(t.TempDir(), "missing.db"), filepath.Join(t.TempDir(), "missing.db"), filepath.Join(t.TempDir(), "missing"))
 	reg := adapters.NewRegistry(cfg, pricing.DefaultPricing(), d)
-	return NewAPI(d, reg, watcher.NewHub(), pricing.DefaultPricing(), filepath.Join(t.TempDir(), "pricing.json"))
+	return NewAPI(d, reg, watcher.NewHub(), pricing.DefaultPricing(), filepath.Join(t.TempDir(), "pricing.json"), filepath.Join(t.TempDir(), "public"))
 }
 
 const v2Range = "?range=custom&from=2023-11-14T22:00:00Z&to=2023-11-15T00:00:00Z"
@@ -112,7 +112,7 @@ func TestOverviewV2SkillsAndRecentSessions(t *testing.T) {
 	d := testutil.OpenDB(t)
 	cfg := testutil.ConfigWith(filepath.Join(t.TempDir(), "missing.db"), filepath.Join(t.TempDir(), "missing.db"), filepath.Join(t.TempDir(), "missing"))
 	reg := adapters.NewRegistry(cfg, pricing.DefaultPricing(), d)
-	h := NewAPI(d, reg, watcher.NewHub(), pricing.DefaultPricing(), filepath.Join(t.TempDir(), "pricing.json"))
+	h := NewAPI(d, reg, watcher.NewHub(), pricing.DefaultPricing(), filepath.Join(t.TempDir(), "pricing.json"), filepath.Join(t.TempDir(), "public"))
 
 	// Two sessions; skill events grouped by skill name across both.
 	if err := d.UpsertSession(model.Session{

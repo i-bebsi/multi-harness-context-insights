@@ -68,3 +68,7 @@ Thumbs.db
 
 # Test binaries
 *.test
+
+# macOS build artifacts (served from /public/, not committed)
+public/*.dmg
+public/*.zip

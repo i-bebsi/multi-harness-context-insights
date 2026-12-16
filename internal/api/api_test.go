@@ -183,7 +183,34 @@ func TestAPIHealthAdaptersAndStatic(t *testing.T) {
 
 func apiNew(t *testing.T, d *db.DB, reg *adapters.Registry) http.Handler {
 	t.Helper()
-	return NewAPI(d, reg, watcher.NewHub(), pricing.DefaultPricing(), filepath.Join(t.TempDir(), "pricing.json"))
+	return NewAPI(d, reg, watcher.NewHub(), pricing.DefaultPricing(), filepath.Join(t.TempDir(), "pricing.json"), filepath.Join(t.TempDir(), "public"))
+}
+
+func TestAPIPublicServesFile(t *testing.T) {
+	d := testutil.OpenDB(t)
+	cfg := testutil.ConfigWith(filepath.Join(t.TempDir(), "missing.db"), filepath.Join(t.TempDir(), "missing.db"), filepath.Join(t.TempDir(), "missing"))
+	reg := adapters.NewRegistry(cfg, pricing.DefaultPricing(), d)
+	pubDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(pubDir, "test.dmg"), []byte("dmg"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	h := NewAPI(d, reg, watcher.NewHub(), pricing.DefaultPricing(), filepath.Join(t.TempDir(), "pricing.json"), pubDir)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/public/test.dmg", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /public/test.dmg = %d, want 200", rec.Code)
+	}
+	if got := rec.Body.String(); got != "dmg" {
+		t.Errorf("body = %q, want dmg", got)
+	}
+	if cd := rec.Header().Get("Content-Disposition"); !strings.Contains(cd, "attachment") {
+		t.Errorf("Content-Disposition = %q, want attachment", cd)
+	}
+	rec2 := httptest.NewRecorder()
+	h.ServeHTTP(rec2, httptest.NewRequest(http.MethodGet, "/public/nope.dmg", nil))
+	if rec2.Code != http.StatusNotFound {
+		t.Errorf("GET /public/nope.dmg = %d, want 404", rec2.Code)
+	}
 }
 
 func TestAPIPricing(t *testing.T) {
@@ -233,7 +260,7 @@ func TestAPIPricingCSVUpload(t *testing.T) {
 	cfg := testutil.ConfigWith(filepath.Join(t.TempDir(), "missing.db"), filepath.Join(t.TempDir(), "missing.db"), filepath.Join(t.TempDir(), "missing"))
 	reg := adapters.NewRegistry(cfg, pricing.DefaultPricing(), d)
 	pricingPath := filepath.Join(t.TempDir(), "pricing.json")
-	h := NewAPI(d, reg, watcher.NewHub(), pricing.DefaultPricing(), pricingPath)
+	h := NewAPI(d, reg, watcher.NewHub(), pricing.DefaultPricing(), pricingPath, filepath.Join(t.TempDir(), "public"))
 
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/pricing.csv", nil))
@@ -387,7 +414,7 @@ func TestAPIPricingCSVInvalid(t *testing.T) {
 	cfg := testutil.ConfigWith(filepath.Join(t.TempDir(), "missing.db"), filepath.Join(t.TempDir(), "missing.db"), filepath.Join(t.TempDir(), "missing"))
 	reg := adapters.NewRegistry(cfg, pricing.DefaultPricing(), d)
 	pricingPath := filepath.Join(t.TempDir(), "pricing.json")
-	h := NewAPI(d, reg, watcher.NewHub(), pricing.DefaultPricing(), pricingPath)
+	h := NewAPI(d, reg, watcher.NewHub(), pricing.DefaultPricing(), pricingPath, filepath.Join(t.TempDir(), "public"))
 
 	body := "model,input_per_mtok,output_per_mtok,cache_read_per_mtok,cache_write_per_mtok,source\noc-model,-1,0,0,0,pricing\n"
 	rec := httptest.NewRecorder()
@@ -412,7 +439,7 @@ func TestAPIHealthIncludesVersion(t *testing.T) {
 	d := testutil.OpenDB(t)
 	cfg := testutil.ConfigWith(filepath.Join(t.TempDir(), "missing.db"), filepath.Join(t.TempDir(), "missing.db"), filepath.Join(t.TempDir(), "missing"))
 	reg := adapters.NewRegistry(cfg, pricing.DefaultPricing(), d)
-	h := NewAPI(d, reg, watcher.NewHub(), pricing.DefaultPricing(), filepath.Join(t.TempDir(), "pricing.json"))
+	h := NewAPI(d, reg, watcher.NewHub(), pricing.DefaultPricing(), filepath.Join(t.TempDir(), "pricing.json"), filepath.Join(t.TempDir(), "public"))
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/health", nil))
 	if rec.Code != http.StatusOK {

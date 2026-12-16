@@ -30,6 +30,11 @@ test('parseInline: bold/code/em and code with triple asterisks stays atomic', ()
     { t: 'code', v: 'Authorization: ***' },
     { t: 'text', v: ' dan done' },
   ])
+  assert.deepEqual(parseInline('see [docs](https://example.com/a) now'), [
+    { t: 'text', v: 'see ' },
+    { t: 'link', v: 'docs', href: 'https://example.com/a' },
+    { t: 'text', v: ' now' },
+  ])
 })
 
 test('parseMd: title/intro/sections/footer + prose, lists and tables', () => {

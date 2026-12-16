@@ -19,6 +19,8 @@ function renderInline(inlines: Inline[], version?: string | null): ReactNode[] {
         return <code key={i}>{v}</code>
       case 'em':
         return <em key={i}>{v}</em>
+      case 'link':
+        return <a key={i} href={seg.href} target="_blank" rel="noopener noreferrer">{v}</a>
       default:
         return v
     }

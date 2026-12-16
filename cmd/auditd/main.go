@@ -35,6 +35,7 @@ func main() {
 		port        = flag.Int("port", 0, "HTTP port (overrides config)")
 		dbPath      = flag.String("db-path", "", "unified SQLite path (overrides config)")
 		pricingPath = flag.String("pricing", "", "pricing.json path (overrides config)")
+		publicDir   = flag.String("public-dir", "public", "directory served at /public/ (e.g. built macOS .dmg); default: public")
 		host        = flag.String("host", "127.0.0.1", "bind address (use 0.0.0.0 only on a trusted LAN)")
 		once        = flag.Bool("once", false, "run one sync, print a summary, and exit")
 		noWatch     = flag.Bool("no-watch", false, "sync once at startup but do not watch for changes")
@@ -92,7 +93,7 @@ func main() {
 		coord.Start(ctx)
 	}
 
-	muxHandler := api.NewAPI(database, reg, coord.Hub(), p, cfg.PricingPath)
+	muxHandler := api.NewAPI(database, reg, coord.Hub(), p, cfg.PricingPath, *publicDir)
 	srv := &http.Server{
 		Addr:              net.JoinHostPort(*host, strconv.Itoa(cfg.Port)),
 		Handler:           muxHandler,
@@ -108,6 +109,7 @@ func main() {
 	fmt.Printf("  dashboard:  http://%s/\n", net.JoinHostPort(*host, strconv.Itoa(cfg.Port)))
 	fmt.Printf("  db:         %s\n", cfg.DBPath)
 	fmt.Printf("  pricing:    %s\n", cfg.PricingPath)
+	fmt.Printf("  public:     %s (/public/)\n", *publicDir)
 	if *host == "0.0.0.0" || *host == "::" {
 		fmt.Printf("  warning:    bound to all interfaces; expose only via SSH tunnel/firewall\n")
 	}
