@@ -40,6 +40,7 @@ type OverviewV2Data = {
   timing_stats: {
     lifetime_seconds: number
     tool_run_seconds: number
+    tool_run_by_category: { tool: string; seconds: number }[]
     model_seconds: number
     available: boolean
     throughput_tps: number
@@ -308,10 +309,19 @@ export default function OverviewV2({
             center={data?.timing_stats.available ? fmtDuration(data.timing_stats.lifetime_seconds) : 'n/a'}
             subCenter={data?.timing_stats.available ? `${Math.round(data.timing_stats.throughput_tps)} tok/s` : undefined}
             note={data?.timing_stats.note}
-            segments={[
-              { label: 'Tool runs', value: data?.timing_stats.tool_run_seconds ?? 0, color: TOKEN_COLORS.cacheRead },
-              { label: 'Model & other', value: data?.timing_stats.model_seconds ?? 0, color: TOKEN_COLORS.input },
-            ]}
+            segments={(() => {
+              const cats = data?.timing_stats.tool_run_by_category ?? []
+              const segs = cats.map((c, i) => ({
+                label: toolLabel(c.tool),
+                value: c.seconds,
+                color: toolColor(c.tool, i),
+              }))
+              const residual = Math.max(0, data?.timing_stats.model_seconds ?? 0)
+              if (residual > 0) {
+                segs.push({ label: 'Model & other', value: residual, color: TOKEN_COLORS.input })
+              }
+              return segs
+            })()}
           />
           <div className="panel v2-activity">
             <div className="panel-head">
@@ -501,6 +511,22 @@ const TOKEN_COLORS = {
   cacheRead: '#34d399',
   cacheWrite: '#fbbf24',
 }
+
+// Per-tool-category colors + labels for the Timing Stats donut, so the
+// tool-result time (from tool_run_by_category) renders as its own segments.
+const TOOL_COLORS: Record<string, string> = {
+  bash: '#34d399', read: '#38bdf8', edit: '#a78bfa', write: '#fbbf24',
+  grep: '#f472b6', glob: '#22d3ee', skill: '#c084fc', compress: '#fb923c',
+  todo: '#e879f9', other: '#94a3b8',
+}
+const TOOL_PALETTE = ['#34d399', '#38bdf8', '#a78bfa', '#fbbf24', '#f472b6', '#22d3ee', '#c084fc', '#fb923c', '#e879f9', '#94a3b8']
+const TOOL_LABEL: Record<string, string> = {
+  bash: 'Shell', read: 'File read', edit: 'File edit', write: 'File write',
+  grep: 'Search', glob: 'Glob', skill: 'Skills', compress: 'Compress',
+  todo: 'Todo', other: 'Other',
+}
+const toolColor = (name: string, idx: number) => TOOL_COLORS[name] ?? TOOL_PALETTE[idx % TOOL_PALETTE.length]
+const toolLabel = (name: string) => TOOL_LABEL[name] ?? name
 
 function DonutCard({ title, sub, segments, center, subCenter, format, note }: {
   title: string
