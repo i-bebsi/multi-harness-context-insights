@@ -225,6 +225,41 @@ export default function ModelsView({
   const [rekap, setRekap] = useState<Rekap | null>(null)
   const [rekapLoading, setRekapLoading] = useState(false)
 
+  // Spend logs / Model Usage filters: model + date range. '' = all models/unset.
+  const [logModel, setLogModel] = useState('')
+  const [logFrom, setLogFrom] = useState('')
+  const [logTo, setLogTo] = useState('')
+
+  // Build the /aigateway/logs query for a page, applying the active filters
+  // (the backend relay forwards model/start_date/end_date to /spend/logs/v2).
+  const logsQuery = (page: number): string => {
+    const p = new URLSearchParams({ page: String(page), page_size: String(LOGS_PAGE_SIZE) })
+    if (logModel) p.set('model', logModel)
+    if (logFrom) p.set('start_date', `${logFrom} 00:00:00`)
+    if (logTo) p.set('end_date', `${logTo} 23:59:59`)
+    return 'api/aigateway/logs?' + p.toString()
+  }
+
+  // Client-side safety filter for the rekap rows: even if the gateway ignores
+  // the model/date params, Model Usage only counts rows inside the window.
+  const inLogFilter = (r: LogsRow): boolean => {
+    if (logModel) {
+      if (asStr(pick(r, 'model', 'model_name')) !== logModel) return false
+    }
+    const t = tsMs(pick(r, 'startTime', 'start_time', 'created_at'))
+    if (t != null) {
+      if (logFrom) {
+        const fromMs = Date.parse(`${logFrom}T00:00:00`)
+        if (!Number.isNaN(fromMs) && t < fromMs) return false
+      }
+      if (logTo) {
+        const toMs = Date.parse(`${logTo}T23:59:59`)
+        if (!Number.isNaN(toMs) && t > toMs) return false
+      }
+    }
+    return true
+  }
+
   useEffect(() => {
     const controller = new AbortController()
     const stored = localStorage.getItem('aci-aigateway-key') ?? ''
@@ -304,7 +339,7 @@ export default function ModelsView({
 
     // spend logs (/spend/logs/v2, paginated; Bearer scopes to caller's logs)
     setLogsLoading(true)
-    fetch('api/aigateway/logs?page=' + logsPage + '&page_size=' + LOGS_PAGE_SIZE, {
+    fetch(logsQuery(logsPage), {
       signal: controller.signal,
       headers: { Authorization: 'Bearer ' + stored },
     })
@@ -341,7 +376,7 @@ export default function ModelsView({
       })
 
     return () => controller.abort()
-  }, [keyVer, logsPage, onCanManagePricing])
+  }, [keyVer, logsPage, logModel, logFrom, logTo, onCanManagePricing])
 
   // Rekap: pull ALL spend-log pages (parallel, capped) and aggregate them, so
   // the summary cards reflect the full history, not just the current page.
@@ -361,7 +396,7 @@ export default function ModelsView({
           const rows: unknown = Array.isArray(d) ? d : (d as Record<string, unknown> | null)?.data ?? []
           return Array.isArray(rows) ? (rows as LogsRow[]) : []
         }
-        const firstRes = await fetch(`api/aigateway/logs?page=1&page_size=${LOGS_PAGE_SIZE}`, {
+        const firstRes = await fetch(logsQuery(1), {
           signal: controller.signal,
           headers,
         })
@@ -373,14 +408,14 @@ export default function ModelsView({
         if (cap > 1) {
           const rest = await Promise.all(
             Array.from({ length: cap - 1 }, (_, i) =>
-              fetch(`api/aigateway/logs?page=${i + 2}&page_size=${LOGS_PAGE_SIZE}`, { signal: controller.signal, headers })
+              fetch(logsQuery(i + 2), { signal: controller.signal, headers })
                 .then((r) => gatewayJSON(r))
                 .then(collect),
             ),
           )
           for (const a of rest) all.push(...a)
         }
-        setRekap(aggregateLogs(all))
+        setRekap(aggregateLogs(all.filter(inLogFilter)))
         setRekapLoading(false)
       } catch (e: any) {
         if (e?.name !== 'AbortError') setRekap(null)
@@ -388,12 +423,18 @@ export default function ModelsView({
       }
     })()
     return () => controller.abort()
-  }, [keyVer])
+  }, [keyVer, logModel, logFrom, logTo])
 
   // Reset Models pagination whenever the model list changes (new key / refresh).
   useEffect(() => {
     setModelsPage(1)
   }, [models])
+
+  // Reset the Spend-logs page whenever a filter changes, so the table restarts
+  // at page 1 under the new model/date window.
+  useEffect(() => {
+    setLogsPage(1)
+  }, [logModel, logFrom, logTo])
 
   function saveKey() {
     const v = keyInput.trim()
@@ -734,6 +775,32 @@ export default function ModelsView({
               Next
             </button>
           </div>
+        </div>
+        <div className="logs-filter" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 8 }}>
+          <label className="field">
+            Model
+            <select value={logModel} onChange={(e) => setLogModel(e.target.value)}>
+              <option value="">All models</option>
+              {(models ?? []).map((m) => (
+                <option key={m} value={m}>
+                  {displayModel(m)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            From
+            <input type="date" value={logFrom} onChange={(e) => setLogFrom(e.target.value)} />
+          </label>
+          <label className="field">
+            To
+            <input type="date" value={logTo} onChange={(e) => setLogTo(e.target.value)} />
+          </label>
+          {(logModel || logFrom || logTo) && (
+            <button className="btn-small" onClick={() => { setLogModel(''); setLogFrom(''); setLogTo('') }}>
+              Reset
+            </button>
+          )}
         </div>
         {logsLoading && logs.length === 0 && <p className="muted small">Loading logs…</p>}
         {!logsLoading && logs.length === 0 && !logsError && <p className="muted small">No spend logs yet.</p>}
