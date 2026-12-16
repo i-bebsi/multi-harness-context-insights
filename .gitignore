@@ -64,8 +64,7 @@ Thumbs.db
 *.swo
 *~
 
-# Build output: regenerated from the .md source (do not edit by hand)
-web/src/info-istilah.generated.ts
+
 
 # Test binaries
 *.test

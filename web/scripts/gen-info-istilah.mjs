@@ -160,11 +160,11 @@ export type Inline = { t: 'text' | 'b' | 'code' | 'em'; v: string }
 export type Rich = Inline[]
 export type Block =
   | { kind: 'p'; inlines: Rich }
-  | { kind: 'ul' | 'ol'; items: Rich[][] }
+  | { kind: 'ul' | 'ol'; items: Rich[] }
   | { kind: 'table'; rows: { term: Rich; desc: Rich }[] }
 export type Section = { heading: string; blocks: Block[] }
 export type InfoContent = { title: string; intro: Rich; sections: Section[]; footer: Rich }
-export const infoContent = ${JSON.stringify(parsed, null, 2)}
+export const infoContent = ${JSON.stringify(parsed, null, 2)} as unknown as InfoContent
 `
   writeFileSync(OUT, out, 'utf8')
   const nTables = parsed.sections.reduce((n, s) => n + s.blocks.filter((b) => b.kind === 'table').length, 0)

@@ -120,4 +120,4 @@ Harga bawaan dari `docs/pricing - pricing.csv`; `pricing.json` menimpanya. Model
 | Kenapa judul session terpotong? | Judul Recent sessions dipotong 33 karakter + …; arahkan kursor ke judul untuk teks penuh. |
 
 %%FOOTER%%
-Dok. lengkap: docs/istilah-dan-definisi.md · manual: docs/user-manual.md
+Dok. lengkap: `docs/istilah-dan-definisi.md` · manual: `docs/user-manual.md`
