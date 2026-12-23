@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import Donut, { DonutSegment } from './Donut'
 import SessionCard from './SessionCard'
 import { Session, fmtInt, fmtTokens, fmtCost2, fmtPrice, fmtPct, fmtDuration, rangeQuery, rangeLabel } from './format'
@@ -273,6 +273,7 @@ export default function OverviewV2({
               label="API Key"
               value={!ll ? '—' : ll.configured ? ll.alias || '(no alias)' : 'not configured'}
               valueClass={ll && !ll.configured ? 'kpi-sm' : undefined}
+              fit
               sub={ll?.configured ? `total spend ${fmtCost2(ll.spend)}` : 'AIGateway API key'}
             >
               <button
@@ -631,11 +632,40 @@ function RankList({ title, sub, rows, pageSize = 7 }: {
   )
 }
 
-function Kpi({ label, value, sub, valueClass, subClass, children }: { label: string; value: ReactNode; sub: string; valueClass?: string; subClass?: string; children?: ReactNode }) {
+function Kpi({ label, value, sub, valueClass, subClass, fit, children }: { label: string; value: ReactNode; sub: string; valueClass?: string; subClass?: string; fit?: boolean; children?: ReactNode }) {
+  const valueRef = useRef<HTMLElement>(null)
+  // Fit-to-width: keep a value on ONE line by shrinking its font size to the
+  // available width (used for the API Key alias in the Overview KPI row).
+  useLayoutEffect(() => {
+    if (!fit) return
+    const el = valueRef.current
+    if (!el) return
+    const apply = () => {
+      const avail = el.clientWidth
+      if (!avail) return
+      el.style.fontSize = ''
+      const base = parseFloat(getComputedStyle(el).fontSize) || 23
+      const needed = el.scrollWidth
+      const size = needed > avail && needed > 0 ? Math.max(8, base * (avail / needed) * 0.98) : base
+      el.style.fontSize = size + 'px'
+      el.style.lineHeight = '1.15'
+    }
+    apply()
+    let lastW = el.clientWidth
+    const onResize = () => {
+      const w = el.clientWidth
+      if (w !== lastW) {
+        lastW = w
+        apply()
+      }
+    }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [fit, value])
   return (
     <div className="kpi v2-kpi">
       <span className="kpi-label">{label}</span>
-      <strong className={valueClass}>{value}</strong>
+      <strong className={(valueClass ?? '') + (fit ? ' kpi-fit' : '')} ref={valueRef} title={fit && typeof value === 'string' ? value : undefined}>{value}</strong>
       <span className={"kpi-sub" + (subClass ? " " + subClass : "")}>{sub}</span>
       {children}
     </div>

@@ -420,6 +420,14 @@ select {
   letter-spacing: -0.01em;
 }
 
+.kpi strong.kpi-fit {
+  white-space: nowrap;
+  overflow: hidden;
+  overflow-wrap: normal;
+  text-overflow: ellipsis;
+  letter-spacing: -0.01em;
+}
+
 .kpi-budget { font-size: 0.72rem; color: var(--muted); }
 .kpi-sub.budget-low { color: var(--good); }
 .kpi-sub.budget-mid { color: var(--warn); }
