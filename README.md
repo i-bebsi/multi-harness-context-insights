@@ -22,8 +22,8 @@ locks, or repairs them.
 - **Pricing**: editable JSON table per model, default fallback, `harness` vs
   `estimated` cost source; CSV download/upload with a used-model list and
   recalculation of local estimates.
-- **Dashboard**: a single Overview layout — KPI row (sessions, tokens, cost,
-  cache hit, tool calls, active time), daily tokens+cost chart, 365-day
+- **Dashboard**: a single Overview layout — KPI row (sessions, tokens, est./actual
+  cost, cache hit, tool calls, active time, API key), daily tokens+cost chart, 365-day
   activity heatmap, Token/Timing Stats donuts, By Project / Skill Loaded /
   Tool Calls / Command Executions panels, recent-session cards, a merged
   Harness & Paths panel, live SSE refresh and filters (time range, harness,
@@ -34,8 +34,10 @@ locks, or repairs them.
 - **PDF export**: renders the whole Overview dashboard scaled to fit a
   **single** A4-landscape page; filenames include the selected range and a
   timestamp.
-- **API**: `/api/health`, `/api/overview`, `/api/sessions`, `/api/adapters/status`,
-  `/api/pricing`, `/api/events` (SSE), plus the embedded SPA.
+- **API**: `/api/health`, `/api/version`, `/api/overview`, `/api/overview-v2`,
+  `/api/sessions`, `/api/adapters/status`, `/api/pricing`, `/api/pricing.csv`,
+  `/api/aigateway/*` (status, models, keyinfo, health, spend, logs, proxyhealth,
+  modelhealth), `/api/events` (SSE), `/public/*` downloads, plus the embedded SPA.
 - **Quality gates**: synthetic fixtures for all four harnesses, `go test -race`,
   and cross-compilation for linux/amd64, linux/arm64, darwin/amd64,
   darwin/arm64 and windows/amd64.
@@ -197,8 +199,8 @@ Windows PowerShell:
 .\run.ps1 --once
 ```
 
-Useful flags: `--config`, `--port`, `--db-path`, `--pricing`, `--host`,
-`--no-watch`, `--version`. Run `--help` on the binary for the full list; the
+Useful flags: `--config`, `--port`, `--db-path`, `--pricing`, `--public-dir`,
+`--host`, `--once`, `--no-watch`, `--version`. Run `--help` on the binary for the full list; the
 launcher scripts forward these flags.
 
 Default data/app locations:
@@ -283,7 +285,8 @@ Environment overrides: `AGENT_CONTEXT_INSIGHTS_CONFIG`,
 `AGENT_CONTEXT_INSIGHTS_PORT`, `AGENT_CONTEXT_INSIGHTS_DB`,
 `AGENT_CONTEXT_INSIGHTS_PRICING`, `AGENT_CONTEXT_INSIGHTS_HERMES_PATH`,
 `AGENT_CONTEXT_INSIGHTS_OPENCODE_PATH`,
-`AGENT_CONTEXT_INSIGHTS_CLAUDE_PATH`, `AGENT_CONTEXT_INSIGHTS_DEBOUNCE_MS`.
+`AGENT_CONTEXT_INSIGHTS_CLAUDE_PATH`, `AGENT_CONTEXT_INSIGHTS_DEEPSEEK_PATH`,
+`AGENT_CONTEXT_INSIGHTS_DEBOUNCE_MS`.
 
 ## API
 
@@ -306,6 +309,12 @@ Environment overrides: `AGENT_CONTEXT_INSIGHTS_CONFIG`,
 - `POST /api/pricing` — upload a CSV (`model`, four rate columns, optional
   `source`); merges/updates rows, writes `pricing.json`, and recalculates
   local estimates. Invalid CSV returns 400 without changes.
+- `GET /api/version` — application version (shown in the Info & Istilah modal).
+- `GET /api/aigateway/status`, `/models`, `/keyinfo`, `/health`, `/spend`,
+  `/logs`, `/proxyhealth`, `/modelhealth` — AIGateway relay for the API-key
+  cards (the browser sends the key as `Authorization`; the server never stores it).
+- `GET /public/*` — static files from the `public/` dir (e.g. the macOS `.dmg`);
+  404 for missing files.
 - `GET /api/events` — Server-Sent Events; the dashboard refreshes on new data.
 
 Timestamps in the API are Unix seconds. `/index.html` and unknown SPA routes
@@ -329,29 +338,25 @@ FK-safe insert ordering.
 ### Project structure
 
 Source vs generated: `bin/`, `dist/`, `data/`, `web/node_modules/`,
-`web/dist/`, `desktop/node_modules/`, `desktop/src-tauri/target/` and
-`desktop/src-tauri/binaries/` are build/generated and gitignored (regenerate via
-`make build`/`make cross`, `npm install`, `cargo build`, or the Docker build).
-`internal/api/static/dist/` is the **committed** embedded SPA bundle (built by the
-web build; `go:embed` ships it in the binary). `.hermes/plans/` holds Hermes
-planning notes (dev tooling, not shipped); `PRD.md` is a local, gitignored product
-doc.
+`web/dist/`, `desktop/node_modules/`, `desktop/src-tauri/target/`,
+`desktop/src-tauri/binaries/` and `desktop/src-tauri/gen/` are build/generated and
+gitignored (regenerate via `make build`/`make cross`, `npm install`, `cargo build`,
+or the Docker build). `internal/api/static/dist/` is the **committed** embedded SPA
+bundle (built by the web build; `go:embed` ships it in the binary). `PRD.md` is a
+local, gitignored product doc.
 
 ```
 .                               repo root
-├── .github/                     (tanpa workflow CI — dihapus; build/installer/release lokal saja)
-├── .hermes/plans/               Hermes planning notes (dev tooling, not shipped)
 ├── cmd/auditd/main.go           CLI entrypoint (flags, --version, config, server/watch)
 ├── deploy/config.example.json   example runtime config (port/db/pricing/harness paths)
 ├── desktop/                     Tauri app (local-per-user installer)
-│   ├── download-artifacts.sh    download CI installer artifacts
 │   └── src-tauri/
 │       ├── build-engine.sh      builds frontend + Go sidecar → binaries/auditd-<triple>[.exe]
 │       ├── build.rs             tauri_build entrypoint
 │       ├── Cargo.toml/lock      Rust deps (tauri 2)
 │       ├── tauri.conf.json      product/identifier/devUrl(:9120)/beforeBuildCommand/bundle(dmg,nsis)/externalBin
-│       ├── gen/schemas/         tauri-generated JSON schema
-│       ├── icons/               generated app icons (icns/ico/png per platform)
+│       ├── gen/                 tauri-generated schemas (generated, gitignored)
+│       ├── icons/               app icons (icon.icns, icon.ico, icon.png)
 │       ├── src/main.rs          Tauri entry (window, sidecar lifecycle, devUrl :9120)
 │       └── binaries/            staged Go sidecar (gitignored, regenerable)
 ├── docs/
@@ -389,7 +394,6 @@ doc.
 │   ├── bump-version.sh          bump VERSION across 5 locations + CHANGELOG
 │   ├── changelog-check.sh       enforce CHANGELOG entry for VERSION/tag
 │   └── smoke-test.sh            smoke-test per run mode (script/docker/desktop engine)
-├── .github/workflows/           CI (desktop.yml, release.yml — see tree above)
 ├── .dockerignore                excludes build/data/secrets/VCS from Docker context
 ├── .gitignore                   ignores build outputs, data, secrets, OS junk
 ├── Makefile                     build/test/race/cross/clean/lint/smoke/changelog-check/docker*
@@ -440,7 +444,7 @@ Root launchers & commands:
 
 - The default bind address is `127.0.0.1`. For other devices, use an SSH tunnel
   (`ssh -L 9120:127.0.0.1:9120 user@host`) rather than exposing the service.
-- `active_minutes` sums per-session wall-clock spans; it is not wall-clock
+- `active_seconds` sums per-session wall-clock spans; it is not wall-clock
   activity across overlapping sessions.
 - `throughput_tps` is non-cache work tokens divided by summed active seconds.
 - Tool/command names are normalized (`bash`, `read`, `edit`, `write`, `grep`,

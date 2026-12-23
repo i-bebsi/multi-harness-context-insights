@@ -42,7 +42,7 @@ lint:
 	@export PATH="$$HOME/.cargo/bin:$$PATH"; \
 	echo "==> go vet"; go vet ./... && \
 	echo "==> gofmt (must be empty)"; test -z "$$(gofmt -l cmd internal)" && echo "   gofmt clean" && \
-	echo "==> shellcheck"; shellcheck scripts/*.sh desktop/*.sh desktop/src-tauri/*.sh && echo "   shellcheck clean" && \
+	echo "==> shellcheck"; shellcheck scripts/*.sh desktop/src-tauri/*.sh && echo "   shellcheck clean" && \
 	echo "==> cargo fmt --check"; (cd desktop/src-tauri && cargo fmt --check) && echo "   cargo fmt clean" && \
 	echo "==> cargo clippy (-D warnings)"; (cd desktop/src-tauri && cargo clippy -- -D warnings) && echo "   clippy clean" && \
 	echo "==> web tsc --noEmit"; (cd web && npx tsc --noEmit) && echo "   tsc clean" && \

@@ -77,7 +77,7 @@ export const infoContent = {
           "inlines": [
             {
               "t": "text",
-              "v": "Perlu clone project dulu, kemudian jalankan, lalu akses. Di mesin kamu: clone repo, jalankan ("
+              "v": "Perlu clone project dulu, kemudian jalankan, lalu akses. Di mesin kamu: clone repo, jalankan "
             },
             {
               "t": "code",
@@ -85,11 +85,19 @@ export const infoContent = {
             },
             {
               "t": "text",
-              "v": " atau "
+              "v": " (atau "
             },
             {
               "t": "code",
-              "v": "make run"
+              "v": "make build"
+            },
+            {
+              "t": "text",
+              "v": " lalu "
+            },
+            {
+              "t": "code",
+              "v": "./bin/agent-context-insights"
             },
             {
               "t": "text",

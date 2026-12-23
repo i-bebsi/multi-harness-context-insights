@@ -301,7 +301,7 @@ wins (`cost_source: harness`); otherwise the calculated value is
 
 The info button in the header opens the **Info & Istilah** modal — a
 feature/terminology reference (access, API key, KPI cards, concepts, the Models
-and Pricing tabs, and a short FAQ). Its content is generated at build time from
+tab and its Pricing section, and a short FAQ). Its content is generated at build time from
 `docs/info-istilah.md`; the longer glossary lives in
 `docs/istilah-dan-definisi.md`, and this manual is the end-to-end guide.
 
@@ -377,15 +377,16 @@ banner appears above the tab (technical HTTP/host details are not shown in UI).
 
 - **Models**: the models reachable with the key (AIGateway `/v1/models,
   OpenAI-compatible`). Each row has a health check rendered as an SVG icon —
-  a tick (healthy), a cross (failed), or a dash/not-yet-checked state — and
-  clicking it opens that model's detail JSON. **Check all** probes every model
+  a tick (healthy) or a cross (failed); before it is checked there is no
+  icon — and clicking the icon opens that model's detail JSON. **Check all** probes every model
   and summarizes "X/Y healthy"; while probing the button reads "Checking…".
   The list is paginated, 7 models per page.
 - **Model Usage**: a mini recap of ALL spend-log history (2 columns × 4 rows:
   most-used model, avg tokens/request, top model by tokens, total tokens, top
   model by spend, total spend, prompt vs completion tokens, model count), each
   tile with a small caption; a footer shows "N requests · all logs ·
-  dd/mm/yyyy → dd/mm/yyyy". While loading it shows "Loading…" and "—" tiles.
+  dd/mm/yyyy". While loading each tile shows a spinner + "Loading…" (not "—");
+  "—" appears only when there is no data.
 - **Key info**: key alias, cumulative spend (4 decimals), max budget,
   budget-used percent with a color bar (green <70%, amber 70–90%, red ≥90%),
   remaining, and the budget reset in WIB with "(in Xd Xh)" / "(past)".

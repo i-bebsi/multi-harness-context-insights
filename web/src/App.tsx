@@ -554,7 +554,7 @@ export default function App() {
             <option value="hermes">Hermes</option>
             <option value="opencode">OpenCode</option>
             <option value="claude-code">Claude Code</option>
-            <option value="deepseek">DeepSeek Harness</option>
+            <option value="deepseek">DeepSeek</option>
           </select>
         </label>
         <label className="field">

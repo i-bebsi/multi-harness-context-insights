@@ -48,7 +48,7 @@ fi
 
 mkdir -p "$(dirname "$OUT")"
 
-say "Building Go binary (CGO_ENABLED=0, -trimpath -ldflags='-s -w', version injected)"
+say "Building Go binary (CGO_ENABLED=0, -trimpath -ldflags='-s -w')"
 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$OUT" ./cmd/auditd
 
 say "Built $OUT"

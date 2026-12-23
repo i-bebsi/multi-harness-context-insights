@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Bump the application version across all locations (single source of truth).
 # Usage: scripts/bump-version.sh <x.y.z> [--changelog "<body>"]
-#   Updates: VERSION, internal/api/api.go (Version var),
-#            desktop/package.json, desktop/src-tauri/Cargo.toml, and CHANGELOG.md.
+#   Updates: VERSION, internal/api/api.go (Version var), desktop/package.json,
+#            desktop/src-tauri/Cargo.toml, desktop/src-tauri/tauri.conf.json,
+#            web/package.json, and CHANGELOG.md.
 # Commits nothing; review, then commit/tag yourself.
 set -euo pipefail
 
@@ -21,6 +22,8 @@ Bumps VERSION and updates every location that carries the version:
   - internal/api/api.go        (var Version = "...")
   - desktop/package.json       ("version": "...")
   - desktop/src-tauri/Cargo.toml (version = "...")
+  - desktop/src-tauri/tauri.conf.json ("version": "...")
+  - web/package.json           ("version": "...")
   - CHANGELOG.md               (adds a [x.y.z] entry under Unreleased)
 
 Options:
@@ -80,7 +83,23 @@ if n != 1:
     sys.exit("error: could not locate version in desktop/src-tauri/Cargo.toml")
 ct.write_text(s2)
 
-# 5) CHANGELOG.md — ensure [Unreleased], then add the new version entry under it.
+# 5) desktop/src-tauri/tauri.conf.json  ("version": "...")  -- first occurrence only
+tc = Path("desktop/src-tauri/tauri.conf.json")
+s = tc.read_text()
+s2, n = re.subn(r'("version": ")\d+\.\d+\.\d+(["\s])', rf'\g<1>{new}\g<2>', s, count=1)
+if n != 1:
+    sys.exit("error: could not locate version in desktop/src-tauri/tauri.conf.json")
+tc.write_text(s2)
+
+# 6) web/package.json  ("version": "...")  -- first occurrence only
+wp = Path("web/package.json")
+s = wp.read_text()
+s2, n = re.subn(r'("version": ")\d+\.\d+\.\d+(["\s])', rf'\g<1>{new}\g<2>', s, count=1)
+if n != 1:
+    sys.exit("error: could not locate version in web/package.json")
+wp.write_text(s2)
+
+# 7) CHANGELOG.md — ensure [Unreleased], then add the new version entry under it.
 ch = Path("CHANGELOG.md")
 if not ch.exists():
     ch.write_text("# Changelog\n\nAll notable changes to this project.\n\n## [Unreleased]\n\n")
@@ -102,4 +121,4 @@ else:
 PY
 
 echo "==> Done. New version: $NEW_VERSION"
-echo "    Verify: grep -R \"$NEW_VERSION\" VERSION internal/api/api.go desktop/package.json desktop/src-tauri/Cargo.toml CHANGELOG.md"
+echo "    Verify: grep -R \"$NEW_VERSION\" VERSION internal/api/api.go desktop/package.json desktop/src-tauri/Cargo.toml desktop/src-tauri/tauri.conf.json web/package.json CHANGELOG.md"

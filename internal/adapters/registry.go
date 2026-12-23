@@ -128,7 +128,7 @@ func (r *Registry) primaryPath(name string) string {
 	return p
 }
 
-// Order returns the stable adapter order (hermes, opencode, claude-code).
+// Order returns the stable adapter order (hermes, opencode, claude-code, deepseek).
 func (r *Registry) Order() []string { return append([]string(nil), r.order...) }
 
 // Enabled reports whether a harness is enabled in configuration.

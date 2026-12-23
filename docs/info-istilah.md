@@ -10,7 +10,7 @@ Dashboard membaca data dari harness secara **read-only** dan menyajikan visibili
 Cukup akses server, pastikan terhubung VPN (bila server di jaringan/VLAN atau diakses dari luar LAN). Buka `http://10.30.101.69:9120/` di browser (ganti IP sesuai server). Pastikan proses server berjalan dan port 9120 terbuka.
 
 ### Akses lokal
-Perlu clone project dulu, kemudian jalankan, lalu akses. Di mesin kamu: clone repo, jalankan (`./run.sh` atau `make run`), lalu buka `http://127.0.0.1:9120/` di browser. Cocok untuk pengembangan/pengujian di mesin sendiri.
+Perlu clone project dulu, kemudian jalankan, lalu akses. Di mesin kamu: clone repo, jalankan `./run.sh` (atau `make build` lalu `./bin/agent-context-insights`), lalu buka `http://127.0.0.1:9120/` di browser. Cocok untuk pengembangan/pengujian di mesin sendiri.
 
 ### Deploy docker
 Clone project dulu, lalu jalankan `docker compose up` (ikuti README → "Deployment (Docker)"), lalu akses `http://localhost:9120/` (atau IP host) di browser. Cukup satu URL, tanpa clone manual saat runtime — dependency dikontainerisasi.
