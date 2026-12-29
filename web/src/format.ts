@@ -32,7 +32,7 @@ export const fmtDuration = (seconds: number) => {
   return `${sec}s`
 }
 
-// rangeQuery builds the query string shared by overview, overview-v2 and sessions.
+// rangeQuery builds the query string shared by overview and sessions.
 export function rangeQuery(range: string, from: string, to: string, harness: string, project: string): URLSearchParams {
   const base = new URLSearchParams()
   if (range === 'custom' && from && to) {

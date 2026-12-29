@@ -1,46 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Session, fmtInt, fmtPrice, rangeQuery, rangeLabel } from './format'
+import { fmtInt, fmtPrice, rangeQuery, rangeLabel } from './format'
 import OverviewV2 from './OverviewV2'
 import ModelsView from './ModelsView'
 import InfoModal from './InfoModal'
 
+// Only the fields App itself consumes from GET /api/overview: the filter bar's
+// Project options. The full overview payload is fetched by OverviewV2.
 type Overview = {
-  kpis: {
-    sessions: number
-    archived_sessions: number
-    input_tokens: number
-    output_tokens: number
-    reasoning_tokens: number
-    cache_read_tokens: number
-    cache_write_tokens: number
-    total_tokens: number
-    est_cost_usd: number
-    cost_source: string
-    cache_hit_pct: number
-    cache_hit_available: boolean
-    cache_hit_formula: string
-    tool_calls: number
-    commands: number
-    active_minutes: number
-    throughput_tps: number
-    throughput_available: boolean
-  }
-  token_stats: {
-    input_tokens: number
-    output_tokens: number
-    reasoning_tokens: number
-    cache_read_tokens: number
-    cache_write_tokens: number
-    total_tokens: number
-    tool_calls: number
-  }
-  by_harness: { harness: string; sessions: number; tokens: number; cost_usd: number }[]
   by_project: { project: string; sessions: number; tokens: number; cost_usd: number }[]
-  daily: { date: string; sessions: number; tokens: number; cost: number; tool_calls: number; commands: number }[]
-  heatmap: { date: string; sessions: number; tokens: number; level: number }[]
-  top_tools: { name: string; count: number }[]
-  top_commands: { name: string; count: number }[]
-  recent_sessions: Session[]
 }
 
 type Adapter = {

@@ -121,9 +121,9 @@ export default function OverviewV2({
     }
     setLoading(true)
     const qs = rangeQuery(range, from, to, harness, project).toString()
-    fetch('api/overview-v2?' + qs, { signal: controller.signal })
+    fetch('api/overview?' + qs, { signal: controller.signal })
       .then((r) => {
-        if (!r.ok) throw new Error(`overview-v2: HTTP ${r.status}`)
+        if (!r.ok) throw new Error(`overview: HTTP ${r.status}`)
         return r.json() as Promise<OverviewV2Data>
       })
       .then((d) => {
@@ -131,7 +131,7 @@ export default function OverviewV2({
       })
       .catch(() => {
         // Fetch failures surface through App's shared "Could not load data"
-        // banner; Overview V2 stays silent to avoid duplicate error text.
+        // banner; this view stays silent to avoid duplicate error text.
       })
       .finally(() => {
         if (!controller.signal.aborted) {

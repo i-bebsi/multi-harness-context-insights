@@ -27,14 +27,14 @@ locks, or repairs them.
   activity heatmap, Token/Timing Stats donuts, By Project / Skill Loaded /
   Tool Calls / Command Executions panels, recent-session cards, a merged
   Harness & Paths panel, live SSE refresh and filters (time range, harness,
-  project, search). Backed by `GET /api/overview-v2`; `/api/overview` and
-  `/api/sessions` remain available for scripts.
+  project, search). Backed by `GET /api/overview` (the single overview
+  endpoint); `/api/sessions` remains available for scripts.
 - **Theme**: light/dark toggle in the header, persisted in the browser and
   initialised from the OS color-scheme preference.
 - **PDF export**: renders the whole Overview dashboard scaled to fit a
   **single** A4-landscape page; filenames include the selected range and a
   timestamp.
-- **API**: `/api/health`, `/api/version`, `/api/overview`, `/api/overview-v2`,
+- **API**: `/api/health`, `/api/version`, `/api/overview`,
   `/api/sessions`, `/api/adapters/status`, `/api/pricing`, `/api/pricing.csv`,
   `/api/aigateway/*` (status, models, keyinfo, health, spend, logs, proxyhealth,
   modelhealth), `/api/events` (SSE), `/public/*` downloads, plus the embedded SPA.
@@ -292,11 +292,10 @@ Environment overrides: `AGENT_CONTEXT_INSIGHTS_CONFIG`,
 
 - `GET /api/health` — liveness and total row counts.
 - `GET /api/overview?range=today|7d|30d|all|custom&from=&to=&harness=&project=`
-  — KPIs, token stats, daily series, heatmap, breakdowns, top tools/commands,
+  — the single overview endpoint (the former `/api/overview-v2` was merged
+  here): KPIs, token stats, timing stats, daily series, heatmap,
+  by-harness/by-project, top tools/commands with summaries, loaded skills and
   recent sessions.
-- `GET /api/overview-v2?range=...` — same query parameters as `/api/overview`;
-  KPIs, token stats, timing stats, daily series, heatmap, by-harness/by-project,
-  top tools/commands, loaded skills and recent sessions for the Overview v2 tab.
 - `GET /api/sessions?range=...&harness=&project=&q=&sort=&limit=&offset=` —
   paginated sessions (`items`, `total`).
 - `GET /api/adapters/status` — per-harness paths, found state, last sync,
@@ -370,8 +369,8 @@ local, gitignored product doc.
 │   │   ├── normalize/           tool/command + token normalization
 │   │   └── registry.go          adapter registry + /api/adapters/status (+ integration_test.go)
 │   ├── api/                     HTTP handlers + embedded SPA
-│   │   ├── api.go               routes (health, overview, sessions, pricing, events, adapters/status)
-│   │   ├── overview_v2.go       /api/overview-v2 handler
+│   │   ├── api.go               routes (health, sessions, pricing, events, adapters/status)
+│   │   ├── overview.go          /api/overview handler (single overview payload)
 │   │   ├── aigateway.go         AIGateway relay (status/models) for the API-key cards
 │   │   ├── static/dist/         embedded SPA (go:embed; rebuilt by web build; committed)
 │   │   └── *_test.go
@@ -424,7 +423,7 @@ Key backend packages:
 - `internal/paths/` — OS-aware resolution of harness data dirs.
 - `internal/pricing/` — default table (`default_pricing.csv`) + `pricing.json`
   overrides + cache-hit pricing.
-- `internal/api/` — REST/SSE (`api.go`, `overview_v2.go`, `aigateway.go`) and the
+- `internal/api/` — REST/SSE (`api.go`, `overview.go`, `aigateway.go`) and the
   embedded SPA (`static/dist`).
 - `internal/watcher/` — fsnotify (+ fingerprint fallback) debounce and SSE hub.
 - `internal/config/` — config/env loading; `internal/model/` — data models;

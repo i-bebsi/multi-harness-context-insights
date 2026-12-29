@@ -15,7 +15,7 @@ import (
 	"agent-context-insights/internal/watcher"
 )
 
-func v2Handler(t *testing.T) http.Handler {
+func overviewHandler(t *testing.T) http.Handler {
 	t.Helper()
 	d := testutil.OpenDB(t)
 	seedAPIData(t, d)
@@ -24,14 +24,14 @@ func v2Handler(t *testing.T) http.Handler {
 	return NewAPI(d, reg, watcher.NewHub(), pricing.DefaultPricing(), filepath.Join(t.TempDir(), "pricing.json"), filepath.Join(t.TempDir(), "public"))
 }
 
-const v2Range = "?range=custom&from=2023-11-14T22:00:00Z&to=2023-11-15T00:00:00Z"
+const overviewRange = "?range=custom&from=2023-11-14T22:00:00Z&to=2023-11-15T00:00:00Z"
 
-func getV2(t *testing.T, h http.Handler) map[string]any {
+func getOverview(t *testing.T, h http.Handler) map[string]any {
 	t.Helper()
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/overview-v2"+v2Range, nil))
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/overview"+overviewRange, nil))
 	if rec.Code != http.StatusOK {
-		t.Fatalf("GET /api/overview-v2 = %d: %s", rec.Code, rec.Body.String())
+		t.Fatalf("GET /api/overview = %d: %s", rec.Code, rec.Body.String())
 	}
 	var out map[string]any
 	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
@@ -42,8 +42,8 @@ func getV2(t *testing.T, h http.Handler) map[string]any {
 
 func approx(got, want float64) bool { return math.Abs(got-want) < 1e-3 }
 
-func TestOverviewV2KPIs(t *testing.T) {
-	out := getV2(t, v2Handler(t))
+func TestOverviewKPIs(t *testing.T) {
+	out := getOverview(t, overviewHandler(t))
 	if out["version"] != "1.0.0" {
 		t.Errorf("version = %v, want 1.0.0", out["version"])
 	}
@@ -108,7 +108,7 @@ func TestOverviewV2KPIs(t *testing.T) {
 	}
 }
 
-func TestOverviewV2SkillsAndRecentSessions(t *testing.T) {
+func TestOverviewSkillsAndRecentSessions(t *testing.T) {
 	d := testutil.OpenDB(t)
 	cfg := testutil.ConfigWith(filepath.Join(t.TempDir(), "missing.db"), filepath.Join(t.TempDir(), "missing.db"), filepath.Join(t.TempDir(), "missing"))
 	reg := adapters.NewRegistry(cfg, pricing.DefaultPricing(), d)
@@ -142,7 +142,7 @@ func TestOverviewV2SkillsAndRecentSessions(t *testing.T) {
 		t.Fatalf("h2 events: %v", err)
 	}
 
-	out := getV2(t, h)
+	out := getOverview(t, h)
 	skills := out["skills"].([]any)
 	if len(skills) != 3 {
 		t.Fatalf("skills = %d rows, want 3", len(skills))
@@ -199,8 +199,8 @@ func TestQueryGroupsEmptyNonNull(t *testing.T) {
 	}
 }
 
-func TestOverviewV2Sections(t *testing.T) {
-	out := getV2(t, v2Handler(t))
+func TestOverviewSections(t *testing.T) {
+	out := getOverview(t, overviewHandler(t))
 	daily := out["daily"].([]any)
 	if len(daily) != 1 {
 		t.Fatalf("daily = %d hari, want 1 (2023-11-14)", len(daily))

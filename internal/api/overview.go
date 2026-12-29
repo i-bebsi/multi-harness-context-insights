@@ -8,9 +8,9 @@ import (
 	"agent-context-insights/internal/pricing"
 )
 
-// ---------- GET /api/overview-v2 ----------
+// ---------- GET /api/overview ----------
 
-type v2KPI struct {
+type overviewKPI struct {
 	Sessions            int     `json:"sessions"`
 	ArchivedSessions    int     `json:"archived_sessions"`
 	Turns               int     `json:"turns"`
@@ -30,7 +30,7 @@ type v2KPI struct {
 	ThroughputAvailable bool    `json:"throughput_available"`
 }
 
-type v2TokenStats struct {
+type tokenStats struct {
 	InputTokens      int `json:"input_tokens"`
 	OutputTokens     int `json:"output_tokens"`
 	ReasoningTokens  int `json:"reasoning_tokens"`
@@ -61,7 +61,7 @@ type listSummary struct {
 	Total    int `json:"total"`
 }
 
-func (s *Server) handleOverviewV2(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		w.Header().Set("Allow", http.MethodGet)
 		writeErr(w, http.StatusMethodNotAllowed, "method not allowed")
@@ -83,7 +83,7 @@ func (s *Server) handleOverviewV2(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	turns, steps, withCache, err := querySessionCountsV2(s.db, f)
+	turns, steps, withCache, err := querySessionCounts(s.db, f)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
@@ -105,7 +105,7 @@ func (s *Server) handleOverviewV2(w http.ResponseWriter, r *http.Request) {
 	}
 
 	cacheHit, cacheOK := pricing.CacheHit(agg.Input, agg.CacheRead)
-	k := v2KPI{
+	k := overviewKPI{
 		Sessions: agg.Sessions, ArchivedSessions: agg.Archived,
 		Turns: turns, ModelCalls: steps, TotalTokens: agg.Total,
 		EstCostUSD: agg.Cost, PricedSessions: priced, SessionsWithCache: withCache,
@@ -119,7 +119,7 @@ func (s *Server) handleOverviewV2(w http.ResponseWriter, r *http.Request) {
 		k.ThroughputTPS = float64(agg.WorkTokens) / agg.ActiveSeconds
 		k.ThroughputAvailable = true
 	}
-	ts := v2TokenStats{
+	ts := tokenStats{
 		InputTokens: agg.Input, OutputTokens: agg.Output, ReasoningTokens: agg.Reasoning,
 		CacheReadTokens: agg.CacheRead, CacheWriteTokens: agg.CacheWrite, TotalTokens: agg.Total,
 	}
@@ -270,9 +270,9 @@ func queryTopSummary(d *db.DB, f filt, commandMode bool) (listSummary, error) {
 	return out, err
 }
 
-// querySessionCountsV2 sums turns/steps and counts sessions carrying cache
+// querySessionCounts sums turns/steps and counts sessions carrying cache
 // data (input + cache_read > 0).
-func querySessionCountsV2(d *db.DB, f filt) (turns, steps, withCache int, err error) {
+func querySessionCounts(d *db.DB, f filt) (turns, steps, withCache int, err error) {
 	where, args := f.sessionWhere()
 	err = d.QueryRow(`SELECT COALESCE(SUM(s.turns_count),0), COALESCE(SUM(s.steps_count),0),
 		COALESCE(SUM(CASE WHEN s.input_tokens + s.cache_read_tokens > 0 THEN 1 ELSE 0 END),0)

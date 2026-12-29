@@ -92,8 +92,8 @@ installed).
 Requirements: Go 1.26+ and Node 20+/npm.
 
 ```bash
-git clone <repo> multi-harness-context-insights
-cd multi-harness-context-insights
+git clone https://gitlab-cloud.uii.ac.id/core/harness-insights.git
+cd harness-insights
 make build
 ./bin/agent-context-insights
 ```
@@ -612,3 +612,9 @@ Query parameters: `range` (`today`, `7d`, `30d`, `all`, `custom`), `from`,
 `to` (RFC3339 or epoch), `harness`, `project`, `q`, `sort`
 (`updated_at`, `started_at`, `total_tokens`, `title`), `limit` (max 200),
 `offset`. Timestamps in JSON are Unix seconds.
+
+`GET /api/overview` is the single overview endpoint — the former
+`/api/overview-v2` was merged into it, so one call returns the whole dashboard
+payload: `kpis`, `token_stats`, `timing_stats`, `daily`, `heatmap`,
+`by_harness`, `by_project`, `top_tools`, `top_commands`, `tools_summary`,
+`commands_summary`, `skills`, `skills_summary` and `recent_sessions`.

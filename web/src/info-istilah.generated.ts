@@ -51,7 +51,7 @@ export const infoContent = {
           "inlines": [
             {
               "t": "text",
-              "v": "Cukup akses server, pastikan terhubung VPN (bila server di jaringan/VLAN atau diakses dari luar LAN). Buka "
+              "v": "Cukup akses server, pastikan terhubung VPN. Buka "
             },
             {
               "t": "code",
@@ -59,7 +59,7 @@ export const infoContent = {
             },
             {
               "t": "text",
-              "v": " di browser (ganti IP sesuai server). Pastikan proses server berjalan dan port 9120 terbuka."
+              "v": " di browser."
             }
           ]
         },
@@ -77,7 +77,15 @@ export const infoContent = {
           "inlines": [
             {
               "t": "text",
-              "v": "Perlu clone project dulu, kemudian jalankan, lalu akses. Di mesin kamu: clone repo, jalankan "
+              "v": "Perlu clone project dulu, kemudian jalankan, lalu akses. Di mesin kamu: "
+            },
+            {
+              "t": "code",
+              "v": "git clone https://gitlab-cloud.uii.ac.id/core/harness-insights.git"
+            },
+            {
+              "t": "text",
+              "v": ", masuk ke folder project, jalankan "
             },
             {
               "t": "code",
@@ -127,7 +135,15 @@ export const infoContent = {
           "inlines": [
             {
               "t": "text",
-              "v": "Clone project dulu, lalu jalankan "
+              "v": "Clone project dulu ("
+            },
+            {
+              "t": "code",
+              "v": "git clone https://gitlab-cloud.uii.ac.id/core/harness-insights.git"
+            },
+            {
+              "t": "text",
+              "v": "), lalu jalankan "
             },
             {
               "t": "code",

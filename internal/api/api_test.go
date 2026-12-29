@@ -81,9 +81,6 @@ func TestAPIOverviewSessionsFilters(t *testing.T) {
 	if got := int(kpis["sessions"].(float64)); got != 2 {
 		t.Errorf("sessions = %d, want 2", got)
 	}
-	if got := int(kpis["input_tokens"].(float64)); got != 3000 {
-		t.Errorf("input = %d, want 3000", got)
-	}
 	if got := int(kpis["total_tokens"].(float64)); got != 4810 {
 		t.Errorf("total = %d, want 4810", got)
 	}
@@ -100,11 +97,29 @@ func TestAPIOverviewSessionsFilters(t *testing.T) {
 	if hit < 0.332 || hit > 0.335 {
 		t.Errorf("cache hit = %v, want ~0.3333", hit)
 	}
-	if got := kpis["active_minutes"].(float64); got < 4.9 || got > 5.1 {
-		t.Errorf("active minutes = %v, want ~5", got)
+	if got := kpis["active_seconds"].(float64); got < 299.5 || got > 300.5 {
+		t.Errorf("active seconds = %v, want 300", got)
 	}
-	if got := int(overview["token_stats"].(map[string]any)["total_tokens"].(float64)); got != 4810 {
+	// The enhanced overview payload carries the token breakdown under
+	// token_stats (the old flat kpis.input_tokens fields are gone).
+	ts := overview["token_stats"].(map[string]any)
+	if got := int(ts["input_tokens"].(float64)); got != 3000 {
+		t.Errorf("token stats input = %d, want 3000", got)
+	}
+	if got := int(ts["total_tokens"].(float64)); got != 4810 {
 		t.Errorf("token stats total = %d, want 4810", got)
+	}
+	for _, key := range []string{"timing_stats", "skills", "skills_summary", "tools_summary", "commands_summary"} {
+		if _, ok := overview[key]; !ok {
+			t.Errorf("overview payload missing %q (consolidated endpoint must serve the full payload)", key)
+		}
+	}
+	// The separate v2 route was removed: /api/overview is the only overview
+	// endpoint, so /api/overview-v2 must not answer with JSON data anymore.
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/overview-v2"+f, nil))
+	if strings.Contains(rec.Body.String(), `"kpis"`) {
+		t.Errorf("/api/overview-v2 still serves overview JSON: %s", rec.Body.String())
 	}
 	if len(overview["daily"].([]any)) == 0 || len(overview["heatmap"].([]any)) != 365 {
 		t.Errorf("daily/heatmap missing: daily=%d heatmap=%d", len(overview["daily"].([]any)), len(overview["heatmap"].([]any)))
